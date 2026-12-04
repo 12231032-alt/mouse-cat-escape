@@ -1,0 +1,1951 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mouse Escape: The Great Escape (3D)</title>
+<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+<style>
+:root{
+  --bg:#1f1219;--panel:#2f1a26;--panel2:#3e2232;--line:#5c3149;--text:#fff0f6;--muted:#d9a5bf;
+  --cheese:#ffc93c;--cat:#ff8a3d;--ok:#5bd68a;--bad:#ff5d6c;--info:#6cc6ff;--search:#c08bff;--alert:#ffd43b;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:ui-monospace,"Cascadia Mono",Consolas,Menlo,"Courier New",monospace;font-size:14px}
+button{font:inherit;cursor:pointer}
+.hidden{display:none!important}
+.btn{background:var(--panel2);color:var(--text);border:2px solid var(--line);border-bottom-width:4px;padding:9px 16px;border-radius:6px;font-weight:700;letter-spacing:.5px;user-select:none}
+.btn:hover{border-color:#a35a80}
+.btn:active{transform:translateY(2px);border-bottom-width:2px}
+.btn.primary{background:var(--cheese);color:#2b1d00;border-color:#a87a14}
+.btn.big{font-size:18px;padding:12px 28px}
+.btn.small{padding:5px 10px;font-size:12px;border-bottom-width:3px}
+.btn.on{border-color:var(--ok);color:var(--ok)}
+.btn.ghost{background:transparent}
+
+/* ---------- MENU ---------- */
+#menu{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:28px 16px;text-align:center;
+  background:radial-gradient(ellipse at 50% 20%,#4d2239 0%,#1f1219 65%)}
+#menuArt{image-rendering:pixelated;width:min(480px,92vw);height:auto}
+.title{font-size:clamp(34px,7vw,64px);font-weight:900;line-height:1;color:var(--cheese);text-shadow:4px 4px 0 #7a4600,8px 8px 0 #0006;letter-spacing:3px}
+.subtitle{color:var(--cat);font-size:clamp(15px,3vw,24px);font-weight:900;letter-spacing:7px;text-shadow:3px 3px 0 #5a2400}
+.tag{color:var(--muted);margin:0;max-width:560px;line-height:1.5}
+.menu-buttons{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.lvl-title{color:var(--muted);letter-spacing:3px;font-size:12px;margin-top:6px}
+.level-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;width:min(660px,100%)}
+.lvl{background:var(--panel);border:2px solid var(--line);border-bottom-width:4px;border-radius:8px;padding:10px 6px;color:var(--text);text-align:center}
+.lvl b{display:block;font-size:22px;color:var(--cheese)}
+.lvl span{display:block;font-size:10px;color:var(--muted);margin-top:4px;min-height:24px}
+.lvl em{display:block;font-style:normal;font-size:10px;color:var(--ok);margin-top:2px}
+.lvl.locked{opacity:.4;cursor:not-allowed}
+.lvl.locked b{color:var(--muted)}
+.lvl:not(.locked):hover{border-color:var(--cheese)}
+.foot{color:#a87590;font-size:11px;margin:4px 0 0}
+.linkbtn{background:none;border:none;color:var(--muted);text-decoration:underline;font-size:11px;padding:2px}
+
+/* ---------- GAME ---------- */
+#game{display:flex;flex-direction:column;gap:10px;padding:10px;max-width:1320px;margin:0 auto}
+.topbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.lvlname{font-weight:900;color:var(--cheese);margin-right:auto;font-size:15px;letter-spacing:1px}
+.lvlname small{color:var(--muted);font-weight:400;letter-spacing:0}
+.main{display:flex;gap:10px;align-items:flex-start}
+.board-col{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
+.board-wrap{position:relative;background:#140a10;border:3px solid var(--line);border-radius:8px;padding:6px;display:flex;justify-content:center}
+canvas#board3d{display:block;max-width:100%;cursor:grab;touch-action:none}
+canvas#board3d:active{cursor:grabbing}
+.board-wrap.pov canvas#board3d{cursor:default}
+.camhint{font-size:11px;color:var(--muted);text-align:center;margin-top:4px}
+.viewseg{display:inline-flex;border:2px solid var(--line);border-radius:6px;overflow:hidden}
+.viewseg button{background:var(--panel2);color:var(--muted);border:0;border-right:1px solid var(--line);padding:5px 9px;font-size:12px;font-weight:700}
+.viewseg button:last-child{border-right:0}
+.viewseg button.on{background:var(--cheese);color:#2b1d00}
+.viewseg button:disabled{opacity:.4;cursor:not-allowed}
+.menu-view{display:flex;flex-direction:column;align-items:center;gap:6px;margin-top:4px}
+.menu-view small{color:var(--muted)}
+.board-wrap.pov canvas#board{position:absolute;right:14px;top:14px;width:27%;max-width:250px;opacity:.93;border:2px solid var(--line);border-radius:6px;z-index:3;pointer-events:none;box-shadow:0 4px 14px #000a}
+#povCompass{position:absolute;left:14px;top:14px;z-index:3;background:#000a;border:2px solid var(--line);border-radius:6px;padding:4px 10px;font-weight:700;pointer-events:none}
+#povHide{position:absolute;inset:6px;z-index:2;pointer-events:none;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;
+  background:linear-gradient(#5a3415 0 38%,#000 38% 62%,#5a3415 62% 100%);color:#ffe0b8;font-weight:700;text-align:center;border-radius:4px}
+#povHide b{font-size:20px;color:#5bd68a}
+canvas#board{display:block;max-width:100%;height:auto;image-rendering:pixelated;image-rendering:crisp-edges}
+#flash{position:absolute;inset:0;pointer-events:none;background:#ff2d4a;opacity:0;transition:opacity .4s;border-radius:5px}
+#toast{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:#000c;border:2px solid var(--cheese);color:var(--cheese);padding:6px 12px;border-radius:6px;font-weight:700;pointer-events:none;opacity:0;transition:opacity .25s;white-space:nowrap;font-size:13px}
+.hud{width:290px;flex-shrink:0;display:flex;flex-direction:column;gap:8px}
+.card{background:var(--panel);border:2px solid var(--line);border-radius:8px;padding:10px}
+.card h4{margin:0 0 7px;font-size:10px;color:var(--muted);letter-spacing:1.5px;text-transform:uppercase;display:flex;justify-content:space-between;align-items:center}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.big{font-size:22px;font-weight:900}
+.bar{height:12px;background:#180d13;border:2px solid var(--line);border-radius:4px;overflow:hidden;margin-top:6px}
+.bar>i{display:block;height:100%;width:0;background:var(--cheese);transition:width .12s linear}
+.pill{display:inline-block;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:800;letter-spacing:1px}
+.door-locked{background:#4a2330;color:#ff9aa7}
+.door-open{background:#1f4a32;color:#8ff0b4}
+.hearts{font-size:22px;letter-spacing:3px}
+.hearts .lost{color:#4a2b3b}
+.hearts .live{color:#ff5d7a;text-shadow:0 2px 0 #7a1328}
+.state-badge{font-size:18px;font-weight:900;padding:4px 12px;border-radius:6px;letter-spacing:2px;display:inline-block}
+.st-PATROL{background:#1f4a32;color:#8ff0b4}
+.st-ALERT{background:#54470f;color:#ffe066}
+.st-CHASE{background:#5a1a24;color:#ff8a96}
+.st-SEARCH{background:#5a1f40;color:#d6b3ff}
+.reason{color:var(--muted);font-size:12px;margin-top:6px;line-height:1.4;min-height:34px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;font-size:12px;margin-top:6px}
+.kv dt{color:var(--muted)}
+.kv dd{margin:0;text-align:right;font-weight:700}
+.inv{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.slot{background:var(--panel2);border:2px solid var(--line);border-radius:6px;padding:6px 2px;text-align:center;color:var(--text)}
+.slot .ic{font-size:20px;display:block;line-height:1.2}
+.slot .nm{font-size:9px;color:var(--muted);display:block}
+.slot .ct{font-weight:900}
+.slot.sel{border-color:var(--cheese);box-shadow:0 0 0 2px #ffc93c33 inset}
+.slot.empty{opacity:.45}
+.eff{font-size:11px;margin-top:6px}
+.eff .bar{height:7px;margin-top:2px}
+.ss{font-size:11.5px;line-height:1.55;margin:0;white-space:pre-wrap;color:#f3d6e4}
+.ss b{color:var(--cheese)}
+.legend{display:grid;grid-template-columns:auto 1fr;gap:3px 8px;font-size:11px;margin-top:8px;align-items:center}
+.sw{width:14px;height:10px;border-radius:2px;display:inline-block}
+.keys{font-size:11px;color:var(--muted);line-height:1.6}
+.keys kbd{background:var(--panel2);border:1px solid var(--line);border-bottom-width:2px;border-radius:3px;padding:0 4px;color:var(--text);font-family:inherit;font-size:10px}
+
+/* log */
+.log-card{padding:0;overflow:hidden}
+.log-head{display:flex;align-items:center;gap:8px;padding:8px 10px;background:var(--panel2);border-bottom:2px solid var(--line)}
+.log-head h4{margin:0;margin-right:auto}
+#logList{height:190px;overflow-y:auto;padding:6px 10px;font-size:12px;line-height:1.55}
+.le{display:flex;gap:8px;border-bottom:1px dashed #3e2232;padding:1px 0}
+.le .t{color:#a87590;flex-shrink:0;width:52px}
+.le .s{flex-shrink:0;width:38px;font-weight:800}
+.le.AI .s{color:var(--cat)}
+.le.GAME .s{color:var(--info)}
+.le.k-state .m{color:#ffe08a;font-weight:700}
+.le.k-astar .m{color:#9fd6ff}
+.le.k-percept .m{color:#ffb3c0}
+.le.k-search .m{color:#d6b3ff}
+.le.k-life .m{color:#ff7d8c;font-weight:700}
+.le.k-door .m{color:#8ff0b4;font-weight:700}
+
+/* touch */
+.touch{display:none;justify-content:space-between;align-items:center;gap:10px;padding:4px}
+.dpad{display:grid;grid-template-columns:repeat(3,52px);grid-template-rows:repeat(3,52px);gap:4px}
+.dpad button,.acts button{background:var(--panel2);border:2px solid var(--line);border-radius:10px;color:var(--text);font-size:20px;font-weight:900;touch-action:none}
+.dpad button:active,.acts button:active{background:#7a3a5c}
+.acts{display:flex;gap:10px}
+.acts button{width:70px;height:70px;font-size:14px}
+@media (pointer:coarse){.touch{display:flex}}
+
+/* modal */
+.modal{position:fixed;inset:0;background:#12080dd9;display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}
+.modal-box{background:var(--panel);border:3px solid var(--line);border-radius:12px;max-width:720px;width:100%;max-height:88vh;overflow-y:auto;padding:22px 22px 18px;box-shadow:0 12px 0 #0007}
+.modal-box h2{margin:0 0 10px;color:var(--cheese);letter-spacing:2px}
+.modal-box h3{margin:16px 0 6px;color:var(--cat);font-size:14px;letter-spacing:1px}
+.modal-box p,.modal-box li{line-height:1.55;color:#f6d9e7}
+.modal-box ul{padding-left:20px;margin:4px 0}
+.modal-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+.score-table{width:100%;border-collapse:collapse;margin-top:8px}
+.score-table td{padding:5px 4px;border-bottom:1px dashed var(--line)}
+.score-table td:last-child{text-align:right;font-weight:800}
+.score-table tr.total td{color:var(--cheese);font-size:18px;border-bottom:none}
+.tests li{list-style:none;margin-left:-20px;font-size:12.5px;padding:3px 0;border-bottom:1px dashed #3e2232}
+.tests .p{color:var(--ok);font-weight:800}
+.tests .f{color:var(--bad);font-weight:800}
+.tests small{color:var(--muted);display:block;margin-left:44px}
+.tbl{width:100%;border-collapse:collapse;font-size:12.5px}
+.tbl td,.tbl th{border-bottom:1px solid var(--line);padding:5px;text-align:left;vertical-align:top}
+.tbl th{color:var(--muted);font-weight:700}
+
+@media (max-width:980px){
+  .main{flex-direction:column}
+  .hud{width:100%;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ===================== MENU ===================== -->
+  <section id="menu">
+    <canvas id="menuArt" width="240" height="64"></canvas>
+    <div class="title">MOUSE ESCAPE</div>
+    <div class="subtitle">THE GREAT ESCAPE</div>
+    <p class="tag">Kumpulkan keju, hindari kucing penjaga, dan kabur dari gudang. Kucingnya dikendalikan AI: Finite State Machine + pencarian jalur A*.</p>
+    <div class="menu-buttons">
+      <button class="btn primary big" id="btnPlay">▶ PLAY</button>
+      <button class="btn" id="btnInstr">📖 INSTRUCTIONS</button>
+      <button class="btn" id="btnSound">🔊 SOUND: ON</button>
+      <button class="btn" id="btnTests">🧪 RUN TESTS</button>
+    </div>
+    <div class="menu-view"><div class="lvl-title">— TAMPILAN —</div><div class="viewseg" id="viewSegMenu"><button data-view="2d">2D</button><button data-view="top">3D Atas</button><button data-view="follow">3D Ikuti</button><button data-view="pov">🐭 Mata Tikus</button></div><small>Bisa diganti kapan saja saat bermain (tombol C)</small></div>
+    <div class="lvl-title">— PILIH LEVEL —</div>
+    <div class="level-grid" id="levelGrid"></div>
+    <button class="linkbtn" id="btnUnlockAll">Mode demo: buka semua level</button>
+    <p class="foot">Tugas Besar Aplikasi Kecerdasan Buatan · Jalur B · Permainan AI</p>
+  </section>
+
+  <!-- ===================== GAME ===================== -->
+  <section id="game" class="hidden">
+    <div class="topbar">
+      <div class="lvlname" id="lvlName"></div>
+      <button class="btn small" id="btnPause">⏸ Pause</button>
+      <button class="btn small" id="btnRestart">↻ Restart</button>
+      <div class="viewseg" id="viewSeg"><button data-view="2d">2D</button><button data-view="top">3D Atas</button><button data-view="follow">3D Ikuti</button><button data-view="pov">🐭 Mata Tikus</button></div>
+      <button class="btn small" id="btnVis">◈ A* View</button>
+      <button class="btn small on" id="btnLog">☰ AI Log</button>
+      <button class="btn small" id="btnSound2">🔊</button>
+      <button class="btn small" id="btnMenu">⌂ Menu</button>
+    </div>
+    <div class="main">
+      <div class="board-col">
+        <div class="board-wrap" id="boardWrap"><canvas id="board3d" class="hidden"></canvas><canvas id="board"></canvas><div id="povCompass" class="hidden"></div><div id="povHide" class="hidden"><span>📦 Kamu bersembunyi di dalam kardus</span><b id="povHideT">8.0 s</b><span>Kucing tidak bisa melihatmu · tekan E untuk keluar</span></div><div id="flash"></div><div id="toast"></div></div>
+        <div class="camhint" id="camHint"></div>
+        <div class="touch" id="touch">
+          <div class="dpad">
+            <span></span><button data-dir="up">▲</button><span></span>
+            <button data-dir="left">◀</button><span></span><button data-dir="right">▶</button>
+            <span></span><button data-dir="down">▼</button><span></span>
+          </div>
+          <div class="acts"><button id="tHide">E<br>Hide</button><button id="tItem">␣<br>Item</button></div>
+        </div>
+        <section class="card log-card" id="logCard">
+          <div class="log-head"><h4>AI Decision Log</h4><span class="keys">dari proses AI yang benar-benar dijalankan</span><button class="btn small" id="btnClearLog">Clear</button></div>
+          <div id="logList"></div>
+        </section>
+      </div>
+
+      <aside class="hud">
+        <div class="card">
+          <h4>Keju <span class="pill door-locked" id="doorPill">PINTU TERKUNCI</span></h4>
+          <div class="row"><span class="big" id="hudCheese">🧀 0</span><span>target <b id="hudTarget">3</b></span></div>
+          <div class="bar"><i id="cheeseBar"></i></div>
+        </div>
+        <div class="card">
+          <div class="row">
+            <div><h4>Skor</h4><span class="big" id="hudScore">0</span></div>
+            <div style="text-align:right"><h4 style="justify-content:flex-end">Nyawa</h4><span class="hearts" id="hudLives"></span></div>
+          </div>
+        </div>
+        <div class="card">
+          <h4>Chase Timer <span id="timerNote" style="text-transform:none;letter-spacing:0">berhenti</span></h4>
+          <div class="row"><span class="big" id="hudTimer">90.0s</span></div>
+          <div class="bar"><i id="timerBar" style="background:var(--ok)"></i></div>
+        </div>
+        <div class="card">
+          <h4>Status Kucing (FSM)</h4>
+          <span class="state-badge st-PATROL" id="catState">PATROL</span>
+          <div class="reason" id="catReason"></div>
+          <dl class="kv">
+            <dt>Target diketahui AI</dt><dd id="catTarget">—</dd>
+            <dt>Jangkauan / FOV</dt><dd id="catVision">—</dd>
+            <dt>A* node dieksplorasi</dt><dd id="astarExp">—</dd>
+            <dt>Estimasi biaya jalur</dt><dd id="astarCost">—</dd>
+          </dl>
+          <div class="legend hidden" id="visLegend">
+            <span class="sw" style="background:#4aa3ff88"></span><span>Closed set (node sudah dieksplorasi)</span>
+            <span class="sw" style="background:#ffd54a99"></span><span>Open set (kandidat berikutnya)</span>
+            <span class="sw" style="background:#ff4d6d"></span><span>Jalur akhir A* (angka = f = g + h)</span>
+            <span class="sw" style="border:2px solid #ff4d6d"></span><span>Target yang diketahui AI</span>
+          </div>
+        </div>
+        <div class="card">
+          <h4>Inventory <span style="text-transform:none;letter-spacing:0">Space pakai · Q ganti</span></h4>
+          <div class="inv" id="inv"></div>
+          <div id="effects"></div>
+        </div>
+        <div class="card">
+          <h4>State Space S = (M,C,F,O,E,L,T,B)</h4>
+          <pre class="ss" id="stateSpace"></pre>
+        </div>
+        <div class="card keys">
+          <kbd>WASD</kbd>/<kbd>↑↓←→</kbd> gerak · <kbd>E</kbd> sembunyi di kardus · <kbd>Space</kbd> pakai item · <kbd>Q</kbd>/<kbd>1-3</kbd> pilih item · <kbd>P</kbd> pause · <kbd>R</kbd> restart · <kbd>V</kbd> A* view · <kbd>L</kbd> log · <kbd>C</kbd> ganti tampilan
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <div id="modal" class="modal hidden"><div class="modal-box" id="modalBox"></div></div>
+</div>
+
+<script>
+'use strict';
+/* =====================================================================
+   MOUSE ESCAPE: THE GREAT ESCAPE
+   ---------------------------------------------------------------------
+   ARSITEKTUR (dipisah secara logis):
+   [1] CONFIG & DATA LEVEL ........ peta, aturan, parameter tiap level
+   [2] GAME ENGINE ................ GameMap, Game (gerak, keju, tabrakan,
+                                    nyawa, timer, item, pintu, menang/kalah)
+   [3] AI MODULE .................. MinHeap, AStar, Perception, CatAI (FSM)
+                                    + penjelasan keputusan (Decision Log)
+   [4] RENDERER ................... pixel art 2D + visualisasi A* (juga minimap)
+   [4b] RENDERER 3D ............... Three.js low-poly: kamera Atas, Ikuti, Mata Tikus
+   [5] UI / INPUT / AUDIO
+   [6] TEST SUITE ................. pengujian otomatis (tombol RUN TESTS)
+
+   Antarmuka Engine → AI:
+   Engine TIDAK memberi posisi tikus ke CatAI. Engine memanggil
+   Perception.sense() (sensor), yang hanya mengembalikan posisi tikus
+   bila benar-benar terlihat (jangkauan + sudut pandang + line-of-sight
+   + tidak bersembunyi). CatAI hanya memutuskan dari percept tersebut.
+   ===================================================================== */
+
+/* ============================ [1] CONFIG ============================ */
+const TILE = 32;
+const T = { FLOOR:0, WALL:1, RACK:2, CRATE:3, HIDE:4, EXIT:5 };
+const RULES = {
+  LIVES:3, CHASE_TIME:90, HIDE_MAX:8, HIDE_COOLDOWN:1.0, HIDE_EXIT_GRACE:0.5,
+  MOUSE_STEP:0.15, BOOST_STEP:0.085, BOOST_TIME:5, DECOY_TIME:5, FREEZE_TIME:3, FREEZE_FACTOR:2.6,
+  INVULN:1.6, CHEESE_PTS:10, GOLD_PTS:30, LIFE_BONUS:100, TIME_BONUS:2, HEAR_RADIUS:1.5
+};
+const ITEM_ORDER = ['speed','decoy','freeze'];
+const ITEM_INFO = {
+  speed:  { name:'Speed Boost',  icon:'⚡', desc:'Tikus bergerak lebih cepat selama 5 detik.' },
+  decoy:  { name:'Cheese Decoy', icon:'🧀', desc:'Taruh umpan keju; perhatian kucing teralih ke umpan selama 5 detik.' },
+  freeze: { name:'Freeze Trap',  icon:'❄️', desc:'Kucing melambat selama 3 detik.' }
+};
+/* Legenda peta:
+   #  dinding      R  rak (penghalang)      X  tumpukan peti (penghalang)
+   H  kardus persembunyian (bisa dilewati) E  pintu keluar
+   M  spawn tikus  K  spawn kucing          1..9 titik rute patroli (berurutan)
+   .  lantai                                                                  */
+const LEVELS = [
+  { name:'THE FIRST ESCAPE', tagline:'Kenali mekanisme dasar',
+    map:[
+      "###############",
+      "#M....#.....1.#",
+      "#.RR..#.H.....#",
+      "#.....#...RR..#",
+      "#..H.....K....#",
+      "#.....XX......#",
+      "#.RR......XX..#",
+      "#2....H...X...#",
+      "#...RR........#",
+      "#.......3.....E",
+      "###############"],
+    minCheese:3, totalCheese:6, golden:0, items:[], spacing:2,
+    vision:4.5, fov:100, catStep:0.30, alertTime:0.9, patrolPause:1.0, searchTime:7, searchSpots:3 },
+  { name:'THE DANGEROUS KITCHEN', tagline:'Keju tersebar lebih jauh, pandangan kucing lebih luas',
+    map:[
+      "###################",
+      "#M.....#.....1....#",
+      "#.RRR..#..RRR.....#",
+      "#......#......H...#",
+      "#..H.......XX.....#",
+      "####..###.....RR..#",
+      "#.....#.....K.....#",
+      "#.XX..#..H....##..#",
+      "#.....###..RR.....#",
+      "#2..........#.....#",
+      "#..RRR..H...#.3...#",
+      "#.......4...#.....E",
+      "###################"],
+    minCheese:5, totalCheese:8, golden:0, items:[], spacing:4,
+    vision:5.5, fov:110, catStep:0.27, alertTime:0.8, patrolPause:0.9, searchTime:7, searchSpots:3 },
+  { name:'THE HIDDEN WAREHOUSE', tagline:'Lebih banyak kardus & lorong, keju emas, item khusus',
+    map:[
+      "#####################",
+      "#M..#.......#.....1.#",
+      "#...#.RR.H..#.RR....#",
+      "#.H.#.......#....H..#",
+      "#...###..####..###..#",
+      "#.......2...........#",
+      "###..RR..H..RR..##..#",
+      "#........K.....H....#",
+      "#..##..####..##..RR.#",
+      "#H..#.....#..#......#",
+      "#...#.RR..#..#..H...#",
+      "#..3#.....H..#..#####",
+      "#...#..XX....#..4...#",
+      "#.......H...........E",
+      "#####################"],
+    minCheese:7, totalCheese:10, golden:1, items:['speed','decoy'], spacing:3,
+    vision:6, fov:115, catStep:0.24, alertTime:0.7, patrolPause:0.8, searchTime:8, searchSpots:3 },
+  { name:"THE CAT'S TERRITORY", tagline:'Peta kompleks, kucing patroli lebih aktif',
+    map:[
+      "#######################",
+      "#M....#.....1.....#...#",
+      "#.RR..#.RRR...RR..#.H.#",
+      "#.....#...........#...#",
+      "#..H..###.###.#####...#",
+      "#.........#.........2.#",
+      "###.RR..H.#.RR..H.....#",
+      "#.........#....K..###.#",
+      "#.##.###......##..#...#",
+      "#.#...H#.RR.......#.H.#",
+      "#.#.RR.#....###.....RR#",
+      "#6..........#.3...#...#",
+      "#..XX..H..RR#.....#...#",
+      "#.....5.....#..H..4...E",
+      "#######################"],
+    minCheese:9, totalCheese:12, golden:2, items:['speed','decoy','freeze'], spacing:3,
+    vision:6.5, fov:120, catStep:0.21, alertTime:0.6, patrolPause:0.3, searchTime:8, searchSpots:4 },
+  { name:'THE GREAT ESCAPE', tagline:'Peta tersulit, kucing lebih cepat. Pakai strategi!',
+    map:[
+      "#########################",
+      "#M...#.......1.......#..#",
+      "#.RR.#.RRR.H...RRR...#..#",
+      "#....#...........H...#..#",
+      "#.H..###.###.###.#####..#",
+      "#...........#...........#",
+      "###.RR.##...#..RR..H.2..#",
+      "#.......#.H.#......###..#",
+      "#.XX....#...####.......##",
+      "#....H..#......K..RR....#",
+      "##.##.###.RRR.....##..H.#",
+      "#.....#.....#..#........#",
+      "#.RR..#.H...#..#.XX.RR..#",
+      "#6....#..5..#..H....3...#",
+      "#..H....##.....####.....#",
+      "#.......RR....4.........E",
+      "#########################"],
+    minCheese:12, totalCheese:15, golden:2, items:['speed','decoy','freeze','speed','decoy'], spacing:3,
+    vision:7, fov:130, catStep:0.185, alertTime:0.5, patrolPause:0.3, searchTime:9, searchSpots:4 }
+];
+
+/* ---------- util ---------- */
+function mulberry32(a){ return function(){ a|=0; a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
+function shuffle(arr,rng){ for(let i=arr.length-1;i>0;i--){ const j=Math.floor(rng()*(i+1)); const tmp=arr[i]; arr[i]=arr[j]; arr[j]=tmp; } return arr; }
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const manhattan=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y);
+const P=(p)=>p?`(${p.x},${p.y})`:'—';
+const DIRS={ up:{x:0,y:-1}, down:{x:0,y:1}, left:{x:-1,y:0}, right:{x:1,y:0} };
+const DIR4=[{x:0,y:-1},{x:1,y:0},{x:0,y:1},{x:-1,y:0}];
+
+/* ========================== [2] GAME ENGINE ========================== */
+class GameMap {
+  constructor(rows){
+    this.rows=rows; this.h=rows.length; this.w=rows[0].length;
+    this.tiles=new Uint8Array(this.w*this.h);
+    this.waypoints=[]; this.mouseSpawn=null; this.catSpawn=null; this.exit=null; this.exitOpen=false;
+    const wp={};
+    for(let y=0;y<this.h;y++) for(let x=0;x<this.w;x++){
+      const c=rows[y][x]||'#'; let t=T.FLOOR;
+      if(c==='#') t=T.WALL; else if(c==='R') t=T.RACK; else if(c==='X') t=T.CRATE; else if(c==='H') t=T.HIDE;
+      else if(c==='E'){ t=T.EXIT; this.exit={x,y}; }
+      else if(c==='M') this.mouseSpawn={x,y};
+      else if(c==='K') this.catSpawn={x,y};
+      else if(c>='1'&&c<='9') wp[c]={x,y};
+      this.tiles[y*this.w+x]=t;
+    }
+    Object.keys(wp).sort().forEach(k=>this.waypoints.push(wp[k]));
+  }
+  inBounds(x,y){ return x>=0&&y>=0&&x<this.w&&y<this.h; }
+  tile(x,y){ return this.inBounds(x,y)?this.tiles[y*this.w+x]:T.WALL; }
+  /* Tikus: lantai, kardus, dan pintu keluar (hanya bila terbuka) */
+  mousePassable(x,y){ const t=this.tile(x,y); return t===T.FLOOR||t===T.HIDE||(t===T.EXIT&&this.exitOpen); }
+  /* Kucing: lantai & kardus, tidak pernah ke pintu keluar */
+  catPassable(x,y){ const t=this.tile(x,y); return t===T.FLOOR||t===T.HIDE; }
+  /* Penghalang pandangan */
+  blocksSight(x,y){ const t=this.tile(x,y); return t===T.WALL||t===T.RACK||t===T.CRATE||t===T.EXIT; }
+  bfs(start,passable){
+    const d=new Int32Array(this.w*this.h).fill(-1); const q=[start.y*this.w+start.x]; d[q[0]]=0;
+    for(let h=0;h<q.length;h++){ const i=q[h], x=i%this.w, y=(i/this.w)|0;
+      for(const v of DIR4){ const nx=x+v.x, ny=y+v.y; if(!passable(nx,ny)) continue; const ni=ny*this.w+nx; if(d[ni]>=0) continue; d[ni]=d[i]+1; q.push(ni); } }
+    return d;
+  }
+}
+
+class Game {
+  constructor(levelIndex,opts={}){
+    this.levelIndex=levelIndex; this.cfg=LEVELS[levelIndex]; this.map=new GameMap(this.cfg.map);
+    this.seed=(opts.seed!=null)?opts.seed:((Math.random()*1e9)|0); this.rng=mulberry32(this.seed);
+    this.onEvent=opts.onEvent||(()=>{});
+    this.time=0; this.frame=0; this.log=[]; this.logSeq=0; this.violations=[];
+    this.lives=RULES.LIVES; this.score=0; this.collected=0; this.chaseTimer=RULES.CHASE_TIME; this.status='playing';
+    this.inventory={speed:0,decoy:0,freeze:0}; this.selected='speed';
+    this.effects={boost:0,freeze:0}; this.decoy=null; this.decoySeq=0; this.result=null;
+    const ms=this.map.mouseSpawn, cs=this.map.catSpawn;
+    this.mouse={x:ms.x,y:ms.y,px:ms.x,py:ms.y,cool:0,dur:RULES.MOUSE_STEP,face:1,hidden:false,hideT:0,hideCool:0,invuln:0,moved:-1};
+    this.cat={x:cs.x,y:cs.y,px:cs.x,py:cs.y,cool:0.6,dur:this.cfg.catStep,face:-1,moved:-1};
+    this.input={dir:null};
+    this.addLog('GAME',`Level ${levelIndex+1} — ${this.cfg.name}: collect ${this.cfg.minCheese} cheese to unlock the exit`,'game');
+    this.ai=new CatAI(this.map,this.cfg,this.rng,(m,k)=>this.addLog('AI',m,k));
+    this.placeObjects();
+    this.percept={mouseVisible:false,why:'—'};
+  }
+  addLog(src,msg,kind){ this.log.push({id:++this.logSeq,t:this.time,src,msg,kind:kind||'game'}); if(this.log.length>400) this.log.splice(0,this.log.length-400); }
+  emit(type,data){ try{ this.onEvent(type,data); }catch(e){} }
+
+  /* Penempatan acak keju & item: hanya di lantai yang bisa dicapai tikus,
+     tidak di spawn/pintu/kardus, dan dengan jarak antar-keju minimal. */
+  placeObjects(){
+    const m=this.map, reach=m.bfs(m.mouseSpawn,(x,y)=>m.catPassable(x,y));
+    const cands=[];
+    for(let y=0;y<m.h;y++) for(let x=0;x<m.w;x++){
+      if(m.tile(x,y)!==T.FLOOR) continue;
+      if(reach[y*m.w+x]<0) continue;
+      const p={x,y};
+      if(manhattan(p,m.mouseSpawn)<3||manhattan(p,m.catSpawn)<2||manhattan(p,m.exit)<1) continue;
+      cands.push(p);
+    }
+    shuffle(cands,this.rng);
+    const need=this.cfg.totalCheese+this.cfg.items.length, chosen=[];
+    for(let sp=this.cfg.spacing; sp>=0 && chosen.length<need; sp--){
+      for(const c of cands){ if(chosen.length>=need) break; if(chosen.includes(c)) continue; if(chosen.every(o=>manhattan(o,c)>=sp)) chosen.push(c); }
+    }
+    this.cheeses=[]; this.items=[];
+    for(let k=0;k<this.cfg.totalCheese;k++){ const c=chosen[k]; this.cheeses.push({x:c.x,y:c.y,golden:k<this.cfg.golden,taken:false}); }
+    this.cfg.items.forEach((type,k)=>{ const c=chosen[this.cfg.totalCheese+k]; this.items.push({x:c.x,y:c.y,type,taken:false}); });
+  }
+
+  update(dt){
+    if(this.status!=='playing') return;
+    this.time+=dt; this.frame++;
+    const M=this.mouse, C=this.cat, m=this.map;
+    for(const k in this.effects) this.effects[k]=Math.max(0,this.effects[k]-dt);
+    M.invuln=Math.max(0,M.invuln-dt); M.hideCool=Math.max(0,M.hideCool-dt);
+    if(this.decoy){ this.decoy.t-=dt; if(this.decoy.t<=0){ this.addLog('GAME','Cheese decoy vanished','item'); this.decoy=null; } }
+    if(M.hidden){ M.hideT-=dt; if(M.hideT<=0) this.unhide('Hiding time over (8 s max) — mouse forced out of the box'); }
+
+    /* --- gerak tikus (berbasis petak, tidak bisa menembus penghalang) --- */
+    M.cool-=dt;
+    if(!M.hidden && M.cool<=1e-6 && this.input.dir){
+      const d=DIRS[this.input.dir]; if(d.x) M.face=d.x;
+      const nx=M.x+d.x, ny=M.y+d.y;
+      if(m.mousePassable(nx,ny)){
+        M.px=M.x; M.py=M.y; M.x=nx; M.y=ny;
+        M.dur=this.effects.boost>0?RULES.BOOST_STEP:RULES.MOUSE_STEP; M.cool=M.dur; M.moved=this.frame;
+        this.onMouseEnter(); if(this.status!=='playing') return;
+      }
+    }
+    if(M.cool<0) M.cool=0;
+
+    /* --- AI: sensor → keputusan (AI hanya menerima percept) --- */
+    this.percept=Perception.sense(m,{x:C.x,y:C.y},this.ai.facing,M,this.cfg);
+    this.percept.decoy=this.decoy?{x:this.decoy.x,y:this.decoy.y,id:this.decoy.id}:null;
+    this.ai.think(dt,{x:C.x,y:C.y},this.percept);
+
+    /* --- gerak kucing mengikuti jalur hasil AI --- */
+    C.cool-=dt;
+    if(C.cool<=1e-6 && this.ai.path.length){
+      const n=this.ai.path[0];
+      if(Math.abs(n.x-C.x)+Math.abs(n.y-C.y)===1 && m.catPassable(n.x,n.y)){
+        C.px=C.x; C.py=C.y; C.x=n.x; C.y=n.y; this.ai.path.shift();
+        this.ai.onMoved(C.x-C.px,C.y-C.py); if(C.x!==C.px) C.face=Math.sign(C.x-C.px);
+        C.dur=this.cfg.catStep*(this.effects.freeze>0?RULES.FREEZE_FACTOR:1); C.cool=C.dur; C.moved=this.frame;
+      } else { this.violations.push(`invalid cat step ${P(C)}→${P(n)}`); this.ai.path=[]; }
+    }
+    if(C.cool<0) C.cool=0;
+
+    /* --- tabrakan --- */
+    if(!M.hidden && M.invuln<=0){
+      const same=M.x===C.x&&M.y===C.y;
+      const swapped=M.moved===this.frame&&C.moved===this.frame&&M.x===C.px&&M.y===C.py&&C.x===M.px&&C.y===M.py;
+      if(same||swapped){ this.loseLife('caught'); return; }
+    }
+    /* --- Chase Timer: hanya berkurang saat CHASE --- */
+    if(this.ai.state==='CHASE'){
+      this.chaseTimer-=dt;
+      if(this.chaseTimer<=0){ this.chaseTimer=0; this.loseLife('timer'); return; }
+    }
+  }
+
+  onMouseEnter(){
+    const M=this.mouse, m=this.map;
+    for(const c of this.cheeses){
+      if(c.taken||c.x!==M.x||c.y!==M.y) continue;
+      c.taken=true; this.collected++; const pts=c.golden?RULES.GOLD_PTS:RULES.CHEESE_PTS; this.score+=pts;
+      this.addLog('GAME',`${c.golden?'Golden cheese':'Cheese'} collected at ${P(c)} (+${pts}) — ${this.collected}/${this.cfg.minCheese}`,'cheese');
+      this.emit('cheese',{golden:c.golden,pts});
+      if(this.collected>=this.cfg.minCheese && !m.exitOpen){ m.exitOpen=true; this.addLog('GAME',`Minimum cheese reached — exit door at ${P(m.exit)} UNLOCKED`,'door'); this.emit('door'); }
+    }
+    for(const it of this.items){
+      if(it.taken||it.x!==M.x||it.y!==M.y) continue;
+      it.taken=true; this.inventory[it.type]++;
+      if(!this.inventory[this.selected]) this.selected=it.type;
+      this.addLog('GAME',`Picked up ${ITEM_INFO[it.type].name}`,'item'); this.emit('item',it.type);
+    }
+    if(m.tile(M.x,M.y)===T.EXIT && m.exitOpen) this.win();
+  }
+  win(){
+    const lifeBonus=this.lives*RULES.LIFE_BONUS, timeBonus=Math.floor(this.chaseTimer)*RULES.TIME_BONUS;
+    this.result={cheese:this.score,lifeBonus,timeBonus,total:this.score+lifeBonus+timeBonus};
+    this.status='won'; this.addLog('GAME',`Mouse escaped! Final score ${this.result.total}`,'door'); this.emit('win',this.result);
+  }
+  toggleHide(){
+    if(this.status!=='playing') return false;
+    const M=this.mouse;
+    if(M.hidden){ this.unhide('Mouse left the box'); return true; }
+    if(this.map.tile(M.x,M.y)!==T.HIDE){ this.emit('hint','Berdiri di atas kardus bertanda hijau untuk bersembunyi'); return false; }
+    if(M.hideCool>0) return false;
+    M.hidden=true; M.hideT=RULES.HIDE_MAX; M.cool=0;
+    this.addLog('GAME',`Mouse hid inside box at ${P(M)} — invisible to the cat's vision`,'hide'); this.emit('hide'); return true;
+  }
+  unhide(why){ const M=this.mouse; M.hidden=false; M.hideCool=RULES.HIDE_COOLDOWN; M.invuln=Math.max(M.invuln,RULES.HIDE_EXIT_GRACE); this.addLog('GAME',why,'hide'); this.emit('unhide'); }
+  cycleItem(){ const i=ITEM_ORDER.indexOf(this.selected); for(let k=1;k<=3;k++){ const t=ITEM_ORDER[(i+k)%3]; if(this.inventory[t]>0){ this.selected=t; return; } } }
+  useItem(type){
+    if(this.status!=='playing') return false;
+    const tp=type||this.selected;
+    if(!this.inventory[tp]){ this.emit('hint','Item tidak tersedia'); return false; }
+    this.inventory[tp]--; const M=this.mouse;
+    if(tp==='speed'){ this.effects.boost=RULES.BOOST_TIME; this.addLog('GAME','Speed Boost active for 5 s','item'); }
+    if(tp==='freeze'){ this.effects.freeze=RULES.FREEZE_TIME; this.addLog('GAME',`Freeze Trap: cat speed ÷${RULES.FREEZE_FACTOR} for 3 s`,'item'); }
+    if(tp==='decoy'){ this.decoy={x:M.x,y:M.y,t:RULES.DECOY_TIME,id:++this.decoySeq}; this.addLog('GAME',`Cheese Decoy placed at ${P(M)} for 5 s`,'item'); }
+    this.emit('use',tp);
+    if(!this.inventory[this.selected]) this.cycleItem();
+    return true;
+  }
+  loseLife(reason){
+    this.lives--;
+    this.addLog('GAME',`${reason==='caught'?'Mouse caught by the cat!':'Chase Timer ran out!'} Lives left: ${this.lives}`,'life');
+    if(reason==='timer') this.chaseTimer=RULES.CHASE_TIME;
+    this.emit('life',reason);
+    if(this.lives<=0){ this.status='over'; this.addLog('GAME','GAME OVER','life'); this.emit('over'); return; }
+    const M=this.mouse, C=this.cat, ms=this.map.mouseSpawn, cs=this.map.catSpawn;
+    Object.assign(M,{x:ms.x,y:ms.y,px:ms.x,py:ms.y,cool:0,hidden:false,hideT:0,invuln:RULES.INVULN});
+    Object.assign(C,{x:cs.x,y:cs.y,px:cs.x,py:cs.y,cool:0.8});
+    this.decoy=null; this.effects.freeze=0;
+    this.ai.reset(cs); this.addLog('AI','Reset: cat returns to spawn, switching to PATROL mode','state');
+  }
+  /* Representasi state space S = (M, C, F, O, E, L, T, B) */
+  stateSpace(){
+    let obstacles=0; for(const t of this.map.tiles) if(t===T.WALL||t===T.RACK||t===T.CRATE) obstacles++;
+    return { M:{x:this.mouse.x,y:this.mouse.y,hidden:this.mouse.hidden}, C:{x:this.cat.x,y:this.cat.y},
+      F:{left:this.cheeses.filter(c=>!c.taken).length,collected:this.collected,total:this.cheeses.length},
+      O:obstacles, E:{...this.map.exit,open:this.map.exitOpen}, L:this.lives, T:this.chaseTimer, B:this.ai.state };
+  }
+}
+
+/* =========================== [3] AI MODULE =========================== */
+class MinHeap {
+  constructor(cmp){ this.a=[]; this.cmp=cmp; }
+  get size(){ return this.a.length; }
+  push(v){ const a=this.a; a.push(v); let i=a.length-1; while(i>0){ const p=(i-1)>>1; if(this.cmp(a[i],a[p])>=0) break; [a[i],a[p]]=[a[p],a[i]]; i=p; } }
+  pop(){ const a=this.a, top=a[0], last=a.pop(); if(a.length){ a[0]=last; let i=0; for(;;){ const l=2*i+1, r=l+1; let s=i;
+      if(l<a.length&&this.cmp(a[l],a[s])<0) s=l; if(r<a.length&&this.cmp(a[r],a[s])<0) s=r; if(s===i) break; [a[i],a[s]]=[a[s],a[i]]; i=s; } } return top; }
+}
+
+/* A* Search — f(n) = g(n) + h(n), h = Manhattan distance, biaya tiap langkah = 1 */
+const AStar = {
+  heuristic:(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y),
+  search(map,start,goal,passable){
+    const W=map.w, N=map.w*map.h, si=start.y*W+start.x, gi=goal.y*W+goal.x;
+    const res={found:false,path:[],cost:Infinity,expanded:[],open:[],generated:0,h0:this.heuristic(start,goal),start:{x:start.x,y:start.y},goal:{x:goal.x,y:goal.y},g:null};
+    if(!passable(goal.x,goal.y)){ res.blocked=true; return res; }
+    const g=new Float64Array(N).fill(Infinity), came=new Int32Array(N).fill(-1), closed=new Uint8Array(N), inOpen=new Uint8Array(N);
+    const open=new MinHeap((p,q)=>(p.f-q.f)||(p.h-q.h)||(q.g-p.g));
+    g[si]=0; open.push({i:si,g:0,h:res.h0,f:res.h0}); inOpen[si]=1;
+    while(open.size){
+      const cur=open.pop();
+      if(closed[cur.i]) continue;
+      closed[cur.i]=1; inOpen[cur.i]=0; res.expanded.push(cur.i);
+      if(cur.i===gi){
+        res.found=true; res.cost=g[gi];
+        const path=[]; for(let k=gi;k!==-1;k=came[k]) path.push({x:k%W,y:(k/W)|0});
+        res.path=path.reverse(); break;
+      }
+      const cx=cur.i%W, cy=(cur.i/W)|0;
+      for(const d of DIR4){
+        const nx=cx+d.x, ny=cy+d.y;
+        if(!passable(nx,ny)) continue;
+        const ni=ny*W+nx; if(closed[ni]) continue;
+        const ng=g[cur.i]+1;                       // biaya perpindahan satu petak = 1
+        if(ng<g[ni]){
+          g[ni]=ng; came[ni]=cur.i;
+          const h=Math.abs(nx-goal.x)+Math.abs(ny-goal.y);
+          open.push({i:ni,g:ng,h,f:ng+h}); inOpen[ni]=1; res.generated++;
+        }
+      }
+    }
+    for(let i=0;i<N;i++) if(inOpen[i]&&!closed[i]) res.open.push(i);
+    res.g=g;
+    return res;
+  }
+};
+
+/* Sistem persepsi: jangkauan + sudut pandang (FOV) + line-of-sight */
+const Perception = {
+  lineOfSight(map,a,b){
+    const dx=b.x-a.x, dy=b.y-a.y, dist=Math.hypot(dx,dy), n=Math.ceil(dist*6);
+    for(let i=1;i<n;i++){
+      const t=i/n, x=a.x+0.5+dx*t, y=a.y+0.5+dy*t, tx=Math.floor(x), ty=Math.floor(y);
+      if((tx===a.x&&ty===a.y)||(tx===b.x&&ty===b.y)) continue;
+      if(map.blocksSight(tx,ty)) return false;
+      // jangan bisa "mengintip" lewat celah diagonal antar dua penghalang
+      const fx=x-tx, fy=y-ty;
+      if((fx<0.08||fx>0.92)&&(fy<0.08||fy>0.92)){
+        const ox=fx<0.5?-1:1, oy=fy<0.5?-1:1;
+        if(map.blocksSight(tx+ox,ty)&&map.blocksSight(tx,ty+oy)) return false;
+      }
+    }
+    return true;
+  },
+  tileVisible(map,cat,facing,x,y,cfg){
+    const dx=x-cat.x, dy=y-cat.y, d=Math.hypot(dx,dy);
+    if(d===0) return {ok:true,d:0,ang:0,why:'same tile'};
+    if(d>cfg.vision) return {ok:false,d,why:`out of range (${d.toFixed(1)} > ${cfg.vision})`};
+    let ang=0;
+    if(d>RULES.HEAR_RADIUS){
+      const fl=Math.hypot(facing.x,facing.y)||1, cos=clamp((dx*facing.x+dy*facing.y)/(d*fl),-1,1);
+      ang=Math.acos(cos)*180/Math.PI;
+      if(ang>cfg.fov/2) return {ok:false,d,ang,why:`outside field of view (${ang.toFixed(0)}° > ${cfg.fov/2}°)`};
+    }
+    if(!this.lineOfSight(map,cat,{x,y})) return {ok:false,d,ang,why:'line of sight blocked by obstacle'};
+    return {ok:true,d,ang,why: d<=RULES.HEAR_RADIUS?`very close (${d.toFixed(1)} tiles)`:`dist ${d.toFixed(1)} ≤ ${cfg.vision}, angle ${ang.toFixed(0)}° ≤ ${cfg.fov/2}°, line of sight clear`};
+  },
+  /* Sensor. Mengembalikan posisi tikus HANYA bila terlihat. */
+  sense(map,cat,facing,mouse,cfg){
+    if(mouse.hidden) return {mouseVisible:false,mousePos:null,why:'mouse is hidden inside a box'};
+    const v=this.tileVisible(map,cat,facing,mouse.x,mouse.y,cfg);
+    return v.ok?{mouseVisible:true,mousePos:{x:mouse.x,y:mouse.y},why:v.why}:{mouseVisible:false,mousePos:null,why:v.why};
+  }
+};
+
+/* Kucing AI — Finite State Machine: PATROL → ALERT → CHASE → SEARCH → PATROL */
+class CatAI {
+  constructor(map,cfg,rng,log){
+    this.map=map; this.cfg=cfg; this.rng=rng||Math.random; this.log=log||(()=>{});
+    this.passable=(x,y)=>map.catPassable(x,y);
+    this.reset(map.catSpawn);
+    this.log('Starting in PATROL mode: following waypoint route','state');
+  }
+  reset(pos){
+    this.pos={x:pos.x,y:pos.y}; this.state='PATROL'; this.stateTime=0; this.reason='Following the patrol route';
+    this.path=[]; this.goal=null; this.lastKnown=null; this.knownTarget=null;
+    this.wp=0; this.pause=0; this.alertTimer=0; this.searchTimer=0; this.searchPhase=null; this.searchPoints=[]; this.scanTimer=0; this.lookT=0;
+    this.facing={x:-1,y:0}; this.lastPlan=null; this.replans=0; this.pendingReplans=0; this.lastReplanLog=-9; this.time=0;
+    this.decoyId=null; this.distracted=false; this.transitions=[];
+  }
+  setState(s,why){
+    if(this.state!==s){ this.log(`Switching to ${s} mode (${this.state} → ${s}): ${why}`,'state'); this.transitions.push(`${this.state}>${s}`); this.state=s; this.stateTime=0; }
+    this.reason=why;
+  }
+  plan(goal,purpose){
+    const r=AStar.search(this.map,this.pos,goal,this.passable);
+    r.purpose=purpose; this.lastPlan=r; this.goal={x:goal.x,y:goal.y};
+    this.path=r.found?r.path.slice(1):[];
+    return r;
+  }
+  explainPlan(r){
+    this.log(`Running A* pathfinding (${r.purpose}): start ${P(r.start)} → goal ${P(r.goal)}, h(start) = |Δx|+|Δy| = ${r.h0}`,'astar');
+    if(!r.found){ this.log(`No path found to ${P(r.goal)}`,'astar'); return; }
+    this.log(`Alternative paths evaluated: ${r.expanded.length} nodes expanded, ${r.generated} successors generated, ${r.open.length} left in open list`,'astar');
+    this.log(`Lowest-cost path selected: ${r.cost} steps (g = ${r.cost}, f(start) = 0 + ${r.h0})`,'astar');
+  }
+  briefPlan(r){ this.log(`A* → ${r.purpose} ${P(r.goal)}: ${r.expanded.length} nodes expanded, cost ${r.found?r.cost:'∞ (no path)'}`,'astar'); }
+  face(t){ const v={x:t.x-this.pos.x,y:t.y-this.pos.y}, l=Math.hypot(v.x,v.y); if(l>0) this.facing={x:v.x/l,y:v.y/l}; }
+  onMoved(dx,dy){ this.facing={x:dx,y:dy}; this.pos={x:this.pos.x+dx,y:this.pos.y+dy}; }
+  lookAround(dt){ this.lookT+=dt; if(this.lookT>=0.35){ this.lookT=0; this.facing={x:-this.facing.y,y:this.facing.x}; } }
+
+  think(dt,pos,percept){
+    this.time+=dt; this.stateTime+=dt; this.pos={x:pos.x,y:pos.y};
+    const seen=percept.mouseVisible?percept.mousePos:null;
+
+    /* Umpan keju mengalihkan perhatian (prioritas tertinggi) */
+    if(percept.decoy){
+      const d=percept.decoy;
+      if(this.decoyId!==d.id){
+        this.decoyId=d.id; this.distracted=true;
+        this.log(`Strong cheese scent detected at ${P(d)} — attention diverted to decoy`,'percept');
+        this.lastKnown={x:d.x,y:d.y}; this.knownTarget={x:d.x,y:d.y};
+        this.searchPhase='decoy'; this.searchTimer=this.cfg.searchTime;
+        const r=this.plan(this.lastKnown,'go to decoy'); this.briefPlan(r);
+        this.setState('SEARCH','Investigating a cheese decoy (mouse ignored)');
+      }
+      if(this.distracted){ if(!this.path.length) this.lookAround(dt); return; }
+    } else if(this.distracted){
+      this.distracted=false;
+      this.log(`Decoy gone — searching around ${P(this.lastKnown)}`,'search');
+      this.searchTimer=this.cfg.searchTime*0.6; this.beginScan();
+    }
+
+    switch(this.state){
+      case 'PATROL': return this.doPatrol(dt,seen,percept);
+      case 'ALERT':  return this.doAlert(dt,seen);
+      case 'CHASE':  return this.doChase(dt,seen);
+      case 'SEARCH': return this.doSearch(dt,seen);
+    }
+  }
+
+  doPatrol(dt,seen,percept){
+    if(seen){
+      this.lastKnown={...seen}; this.knownTarget={...seen}; this.alertTimer=this.cfg.alertTime; this.path=[]; this.face(seen);
+      this.log(`Mouse detected at ${P(seen)} — ${percept.why}`,'percept');
+      this.setState('ALERT','Mouse spotted inside the vision cone; turning toward it');
+      return;
+    }
+    this.knownTarget=null;
+    const wps=this.map.waypoints; if(!wps.length) return;
+    if(this.path.length) return;
+    const wp=wps[this.wp%wps.length];
+    if(this.pos.x===wp.x&&this.pos.y===wp.y){
+      this.pause+=dt; this.lookAround(dt);
+      if(this.pause<this.cfg.patrolPause) return;
+      this.pause=0; this.wp=(this.wp+1)%wps.length;
+    }
+    const next=wps[this.wp%wps.length];
+    const r=this.plan(next,`patrol waypoint #${this.wp+1}`); this.briefPlan(r);
+    if(!r.found) this.wp=(this.wp+1)%wps.length;
+    this.reason=`Patrolling toward waypoint #${this.wp+1} ${P(next)}`;
+  }
+  doAlert(dt,seen){
+    this.path=[];
+    if(seen){ this.lastKnown={...seen}; this.knownTarget={...seen}; this.face(seen); }
+    this.alertTimer-=dt;
+    if(this.alertTimer>0) return;
+    if(seen){
+      this.log(`Target position: ${P(seen)}`,'percept');
+      const r=this.plan(seen,'chase'); this.explainPlan(r); this.lastReplanLog=this.time;
+      this.setState('CHASE','Mouse still visible after alert — pursuing with A*');
+    } else {
+      this.setState('SEARCH',`Lost sight during alert — heading to last known position ${P(this.lastKnown)}`);
+      this.beginSearch();
+    }
+  }
+  doChase(dt,seen){
+    if(seen){
+      this.lastKnown={...seen}; this.knownTarget={...seen};
+      const changed=!this.goal||this.goal.x!==seen.x||this.goal.y!==seen.y;
+      if(changed||!this.path.length){
+        const r=this.plan(seen,'chase'); this.replans++; this.pendingReplans++;
+        if(this.time-this.lastReplanLog>=0.6){
+          this.log(`Target moved → ${P(seen)}. A* re-planned ×${this.pendingReplans}: ${r.expanded.length} nodes expanded, path cost ${r.found?r.cost:'∞'}`,'astar');
+          this.pendingReplans=0; this.lastReplanLog=this.time;
+        }
+      }
+      this.reason=`Chasing mouse at ${P(seen)} — path cost ${this.lastPlan&&this.lastPlan.found?this.lastPlan.cost:'?'}`;
+    } else {
+      this.log(`Mouse lost from view. Last known position: ${P(this.lastKnown)}`,'percept');
+      this.setState('SEARCH',`Line of sight lost — going to last known position ${P(this.lastKnown)}`);
+      this.beginSearch();
+    }
+  }
+  beginSearch(){
+    this.searchTimer=this.cfg.searchTime; this.searchPhase='goto'; this.knownTarget={...this.lastKnown};
+    const r=this.plan(this.lastKnown,'last known position'); this.briefPlan(r);
+    if(!r.found||!this.path.length) this.beginScan();
+  }
+  beginScan(){
+    this.searchPhase='scan'; this.path=[]; this.scanTimer=0;
+    this.searchPoints=this.pickSearchPoints(this.lastKnown);
+    this.log(`Searching around ${P(this.lastKnown)}: ${this.searchPoints.length} nearby spots selected (${this.searchPoints.map(P).join(' ')})`,'search');
+  }
+  pickSearchPoints(c){
+    const d=this.map.bfs(c,this.passable), W=this.map.w, cand=[];
+    for(let i=0;i<d.length;i++) if(d[i]>=2&&d[i]<=4) cand.push({x:i%W,y:(i/W)|0});
+    shuffle(cand,this.rng);
+    const pts=cand.slice(0,this.cfg.searchSpots||3), out=[]; let cur=this.pos;
+    while(pts.length){ pts.sort((a,b)=>manhattan(a,cur)-manhattan(b,cur)); cur=pts.shift(); out.push(cur); }
+    return out;
+  }
+  doSearch(dt,seen){
+    if(seen){
+      this.lastKnown={...seen}; this.knownTarget={...seen};
+      this.log(`Mouse re-acquired at ${P(seen)}`,'percept');
+      const r=this.plan(seen,'chase'); this.explainPlan(r); this.lastReplanLog=this.time;
+      this.setState('CHASE','Mouse found again during search');
+      return;
+    }
+    this.searchTimer-=dt;
+    if(this.searchTimer<=0){ this.endSearch('Search time over, mouse not found — resuming patrol'); return; }
+    if(this.searchPhase==='goto'){ if(!this.path.length) this.beginScan(); else this.reason=`Moving to last known position ${P(this.lastKnown)}`; return; }
+    if(this.path.length) return;
+    this.scanTimer+=dt; this.lookAround(dt);
+    this.reason=`Looking around near ${P(this.lastKnown)} (${Math.max(0,this.searchTimer).toFixed(1)} s left)`;
+    if(this.scanTimer<0.7) return;
+    this.scanTimer=0;
+    const next=this.searchPoints.shift();
+    if(!next){ this.endSearch('All search spots checked, mouse not found — resuming patrol'); return; }
+    const r=this.plan(next,'search spot'); this.briefPlan(r);
+  }
+  endSearch(why){
+    this.path=[]; this.knownTarget=null; this.lastKnown=null; this.pause=0; this.searchPhase=null;
+    this.setState('PATROL',why);
+  }
+}
+
+/* ============================ [4] RENDERER ============================ */
+const PAL={k:'#2e1a24',g:'#9ea4ad',l:'#d4d8de',p:'#f39bb3',e:'#0d0d12',w:'#fff4ea',o:'#f28a2e',d:'#b4561a',G:'#5cff7a'};
+const SPR={
+  mouse:[
+    ["................","................","................","........kkk.....",".......kpppk....",".......kppkkk...","....kkkkkgggkk..","...kggggggggggk.","..kggggggggegggk","..kgggggggggggpk","kk.kgglllllgggk.","..k.kklllllkkk..","...k.kk...kk....","................","................","................"],
+    ["................","................","................","........kkk.....",".......kpppk....",".......kppkkk...","....kkkkkgggkk..","...kggggggggggk.","..kggggggggegggk","..kgggggggggggpk","kk.kgglllllgggk.","..k.kklllllkkk..","...k..kk.kk.....","................","................","................"]],
+  cat:[
+    ["................","..........k...k.",".........kok.kok",".........koooook",".........koGoGok",".........kowwwok","...kkkkkkkoowok.","..kodoodoodoook.",".kooddoooddoook.","k.kooowwwwooook.","k..kooooooooook.",".k..kkkkkkkkkk..","..k..ko.....ok..",".....kk.....kk..","................","................"],
+    ["................","..........k...k.",".........kok.kok",".........koooook",".........koGoGok",".........kowwwok","...kkkkkkkoowok.","..kodoodoodoook.",".kooddoooddoook.","k.kooowwwwooook.","k..kooooooooook.",".k..kkkkkkkkkk..","..k...ko...ok...","......kk...kk...","................","................"]]
+};
+function makeSprite(rows,scale,flip){
+  const c=document.createElement('canvas'); c.width=16*scale; c.height=16*scale; const x=c.getContext('2d');
+  rows.forEach((r,y)=>{ for(let i=0;i<16;i++){ const ch=r[i]||'.'; if(ch==='.') continue; x.fillStyle=PAL[ch]; x.fillRect((flip?15-i:i)*scale,y*scale,scale,scale); } });
+  return c;
+}
+function buildSprites(scale){
+  const out={};
+  for(const k of ['mouse','cat']) out[k]={ r:SPR[k].map(f=>makeSprite(f,scale,false)), l:SPR[k].map(f=>makeSprite(f,scale,true)) };
+  return out;
+}
+function drawCheese(c,cx,cy,s,golden,t){
+  c.save(); c.translate(cx,cy);
+  if(golden){ c.fillStyle=`rgba(255,230,90,${0.25+0.15*Math.sin(t*5)})`; c.beginPath(); c.arc(0,0,s*0.95,0,7); c.fill(); }
+  c.lineWidth=1.5; c.strokeStyle=golden?'#9a6a00':'#9c6a0c';
+  // sisi depan (lebih gelap)
+  c.fillStyle=golden?'#f5c400':'#f2b628'; c.beginPath(); c.rect(-s*0.75,-s*0.05,s*1.5,s*0.6); c.fill(); c.stroke();
+  // permukaan atas (segitiga terang)
+  c.fillStyle=golden?'#fff07a':'#ffd85a'; c.beginPath(); c.moveTo(-s*0.75,-s*0.05); c.lineTo(s*0.75,-s*0.05); c.lineTo(s*0.45,-s*0.6); c.closePath(); c.fill(); c.stroke();
+  c.fillStyle=golden?'#c99a00':'#cf8f14';
+  [[-0.4,0.25,0.13],[0.15,0.3,0.1],[0.5,0.15,0.08],[0.25,-0.25,0.07]].forEach(([a,b,r])=>{ c.beginPath(); c.arc(a*s,b*s,r*s,0,7); c.fill(); });
+  if(golden){ c.fillStyle='#fff'; const a=t*3; for(let i=0;i<4;i++){ const ang=a+i*Math.PI/2; c.fillRect(Math.cos(ang)*s*0.8-1,Math.sin(ang)*s*0.8-1,2,2); } }
+  c.restore();
+}
+function drawItemIcon(c,cx,cy,type,t){
+  const r=10+Math.sin(t*4)*1; c.save(); c.translate(cx,cy);
+  c.fillStyle=type==='speed'?'#2f6fd6':type==='decoy'?'#8c4bd6':'#2bb3c9'; c.strokeStyle='#0008'; c.lineWidth=2;
+  c.beginPath(); c.arc(0,0,r,0,7); c.fill(); c.stroke();
+  c.fillStyle='#fff'; c.strokeStyle='#fff';
+  if(type==='speed'){ c.fillStyle='#ffe066'; c.beginPath(); c.moveTo(2,-8); c.lineTo(-5,1); c.lineTo(0,1); c.lineTo(-2,8); c.lineTo(5,-1); c.lineTo(0,-1); c.closePath(); c.fill(); }
+  else if(type==='decoy'){ drawCheese(c,0,1,8,false,t); }
+  else { c.lineWidth=2; for(let i=0;i<3;i++){ const a=i*Math.PI/3; c.beginPath(); c.moveTo(Math.cos(a)*7,Math.sin(a)*7); c.lineTo(-Math.cos(a)*7,-Math.sin(a)*7); c.stroke(); } }
+  c.restore();
+}
+
+class Renderer {
+  constructor(canvas){ this.cv=canvas; this.ctx=canvas.getContext('2d'); this.spr=buildSprites(2); this.layer=null; }
+  setGame(g){
+    const m=g.map; this.cv.width=m.w*TILE; this.cv.height=m.h*TILE;
+    this.layer=document.createElement('canvas'); this.layer.width=this.cv.width; this.layer.height=this.cv.height;
+    this.drawStatic(this.layer.getContext('2d'),m,mulberry32(g.levelIndex*977+13));
+    this.hides=[]; for(let y=0;y<m.h;y++) for(let x=0;x<m.w;x++) if(m.tile(x,y)===T.HIDE) this.hides.push({x,y});
+  }
+  drawStatic(c,m,rng){
+    for(let y=0;y<m.h;y++) for(let x=0;x<m.w;x++){
+      const X=x*TILE, Y=y*TILE, t=m.tile(x,y);
+      if(t===T.WALL){
+        c.fillStyle='#c2608f'; c.fillRect(X,Y,TILE,TILE);
+        c.fillStyle='#a64d78';
+        for(let r=0;r<4;r++){ c.fillRect(X,Y+r*8+7,TILE,1); const off=(r%2)*8; for(let k=off;k<TILE;k+=16) c.fillRect(X+k,Y+r*8,1,8); }
+        if(m.tile(x,y+1)!==T.WALL){ c.fillStyle='#7d3659'; c.fillRect(X,Y+TILE-7,TILE,7); }
+        if(m.tile(x,y-1)!==T.WALL){ c.fillStyle='#e48ab3'; c.fillRect(X,Y,TILE,3); }
+        continue;
+      }
+      // lantai kayu
+      c.fillStyle=((x+y)%2)?'#c39557':'#c99c5e'; c.fillRect(X,Y,TILE,TILE);
+      c.fillStyle='#a87b45'; c.fillRect(X,Y+15,TILE,1); c.fillRect(X+((y%2)?8:24),Y,1,15); c.fillRect(X+((y%2)?24:8),Y+16,1,16);
+      if(rng()<0.25){ c.fillStyle='#b58650'; c.fillRect(X+4+rng()*20|0,Y+4+rng()*20|0,3,2); }
+      if(t===T.RACK){
+        c.fillStyle='#00000033'; c.fillRect(X+3,Y+26,TILE-4,5);
+        c.fillStyle='#5e3618'; c.fillRect(X+2,Y+2,TILE-4,TILE-5);
+        c.fillStyle='#8c5a2b'; c.fillRect(X+3,Y+12,TILE-6,3); c.fillRect(X+3,Y+24,TILE-6,3);
+        const cols=['#e04848','#3fae5a','#3d7fe0','#f2c230','#e7e2d4','#d76fd0'];
+        for(let s=0;s<2;s++) for(let k=0;k<3;k++){ c.fillStyle=cols[(rng()*cols.length)|0]; const h=5+(rng()*3|0); c.fillRect(X+5+k*8,Y+(s?24:12)-h,6,h); }
+      } else if(t===T.CRATE){
+        c.fillStyle='#00000033'; c.fillRect(X+3,Y+26,TILE-4,5);
+        c.fillStyle='#6e3f15'; c.fillRect(X+2,Y+2,TILE-4,TILE-5);
+        c.fillStyle='#b06f30'; c.fillRect(X+4,Y+4,TILE-8,TILE-9);
+        c.strokeStyle='#6e3f15'; c.lineWidth=3; c.beginPath(); c.moveTo(X+5,Y+5); c.lineTo(X+TILE-5,Y+TILE-6); c.moveTo(X+TILE-5,Y+5); c.lineTo(X+5,Y+TILE-6); c.stroke();
+      } else if(t===T.HIDE){
+        c.fillStyle='#00000030'; c.fillRect(X+4,Y+25,TILE-6,5);
+        c.fillStyle='#b9823f'; c.fillRect(X+4,Y+9,TILE-8,TILE-12);
+        c.fillStyle='#d9a55a'; c.fillRect(X+5,Y+10,TILE-10,TILE-14);
+        c.fillStyle='#e8bb72'; c.beginPath(); c.moveTo(X+4,Y+9); c.lineTo(X+9,Y+3); c.lineTo(X+16,Y+9); c.fill();
+        c.beginPath(); c.moveTo(X+16,Y+9); c.lineTo(X+23,Y+3); c.lineTo(X+TILE-4,Y+9); c.fill();
+        c.fillStyle='#3b2a1a'; c.beginPath(); c.ellipse(X+16,Y+21,5,4,0,0,7); c.fill();
+        c.fillStyle='#a0703a'; c.fillRect(X+5,Y+14,TILE-10,1);
+      }
+    }
+  }
+  lerp(e){ const k=e.dur>0?1-clamp(e.cool,0,e.dur)/e.dur:1; return {x:e.px+(e.x-e.px)*k, y:e.py+(e.y-e.py)*k, moving:e.cool>0}; }
+  draw(g,o){
+    const c=this.ctx, m=g.map, t=o.t, ai=g.ai, M=g.mouse, C=g.cat;
+    c.imageSmoothingEnabled=false;
+    c.drawImage(this.layer,0,0);
+
+    // penanda kardus persembunyian
+    c.save(); c.setLineDash([4,3]); c.lineWidth=2;
+    for(const h of this.hides){
+      c.strokeStyle=`rgba(91,214,138,${0.55+0.3*Math.sin(t*3)})`; c.strokeRect(h.x*TILE+2,h.y*TILE+2,TILE-4,TILE-4);
+    }
+    c.restore();
+
+    // pintu keluar
+    const ex=m.exit.x*TILE, ey=m.exit.y*TILE;
+    if(m.exitOpen){
+      c.fillStyle=`rgba(91,214,138,${0.35+0.25*Math.sin(t*6)})`; c.fillRect(ex-4,ey-4,TILE+8,TILE+8);
+      c.fillStyle='#1f6b3e'; c.fillRect(ex+3,ey+2,TILE-6,TILE-4); c.fillStyle='#5bd68a'; c.fillRect(ex+6,ey+5,TILE-12,TILE-10);
+      c.fillStyle='#fff'; c.font='bold 16px monospace'; c.textAlign='center'; c.textBaseline='middle'; c.fillText('→',ex+16,ey+16);
+    } else {
+      c.fillStyle='#4a4352'; c.fillRect(ex+3,ey+2,TILE-6,TILE-4); c.fillStyle='#6f6a78'; c.fillRect(ex+6,ey+5,TILE-12,TILE-10);
+      c.fillStyle='#ff5d6c'; c.fillRect(ex+11,ey+15,10,8); c.strokeStyle='#ff5d6c'; c.lineWidth=2; c.beginPath(); c.arc(ex+16,ey+15,4,Math.PI,0); c.stroke();
+    }
+
+    // area pandang kucing (dihitung dengan fungsi persepsi yang sama dengan AI)
+    const visCol={PATROL:'rgba(255,250,170,0.16)',ALERT:'rgba(255,210,60,0.26)',CHASE:'rgba(255,70,90,0.22)',SEARCH:'rgba(190,140,255,0.2)'}[ai.state];
+    c.fillStyle=visCol; const R=Math.ceil(g.cfg.vision);
+    for(let y=C.y-R;y<=C.y+R;y++) for(let x=C.x-R;x<=C.x+R;x++){
+      if(!m.inBounds(x,y)||m.blocksSight(x,y)) continue;
+      if(Perception.tileVisible(m,C,ai.facing,x,y,g.cfg).ok) c.fillRect(x*TILE,y*TILE,TILE,TILE);
+    }
+
+    // visualisasi A*
+    if(o.vis && ai.lastPlan){
+      const pl=ai.lastPlan, W=m.w;
+      c.fillStyle='rgba(74,163,255,0.28)'; for(const i of pl.expanded) c.fillRect((i%W)*TILE+1,((i/W)|0)*TILE+1,TILE-2,TILE-2);
+      c.fillStyle='rgba(255,213,74,0.38)'; for(const i of pl.open) c.fillRect((i%W)*TILE+1,((i/W)|0)*TILE+1,TILE-2,TILE-2);
+      if(pl.found){
+        c.strokeStyle='#ff4d6d'; c.lineWidth=4; c.lineJoin='round'; c.beginPath();
+        pl.path.forEach((p,k)=>{ const px=p.x*TILE+16, py=p.y*TILE+16; k?c.lineTo(px,py):c.moveTo(px,py); }); c.stroke();
+        c.font='bold 9px monospace'; c.textAlign='center'; c.textBaseline='middle';
+        pl.path.forEach(p=>{ const i=p.y*W+p.x, gg=pl.g[i], h=AStar.heuristic(p,pl.goal);
+          c.fillStyle='#ff4d6d'; c.beginPath(); c.arc(p.x*TILE+16,p.y*TILE+16,7,0,7); c.fill();
+          c.fillStyle='#fff'; c.fillText(String(gg+h),p.x*TILE+16,p.y*TILE+16); });
+      }
+      const gx=pl.goal.x*TILE+16, gy=pl.goal.y*TILE+16;
+      c.strokeStyle='#ff4d6d'; c.lineWidth=2; c.beginPath(); c.arc(gx,gy,13,0,7); c.moveTo(gx-17,gy); c.lineTo(gx+17,gy); c.moveTo(gx,gy-17); c.lineTo(gx,gy+17); c.stroke();
+    }
+
+    // keju & item
+    for(const ch of g.cheeses) if(!ch.taken) drawCheese(c,ch.x*TILE+16,ch.y*TILE+17+Math.sin(t*3+ch.x)*1.5,12,ch.golden,t);
+    for(const it of g.items) if(!it.taken) drawItemIcon(c,it.x*TILE+16,it.y*TILE+16,it.type,t);
+    if(g.decoy){
+      const d=g.decoy, cx=d.x*TILE+16, cy=d.y*TILE+16;
+      c.strokeStyle='#c08bff'; c.lineWidth=2; c.beginPath(); c.arc(cx,cy,10+((t*20)%10),0,7); c.stroke();
+      drawCheese(c,cx,cy+1,10,false,t);
+      c.strokeStyle='#c08bff'; c.lineWidth=3; c.beginPath(); c.arc(cx,cy,15,-Math.PI/2,-Math.PI/2+Math.PI*2*(d.t/RULES.DECOY_TIME)); c.stroke();
+    }
+
+    // posisi terakhir yang diketahui (mode SEARCH)
+    if(ai.state==='SEARCH' && ai.lastKnown){
+      const lx=ai.lastKnown.x*TILE+16, ly=ai.lastKnown.y*TILE+16;
+      c.save(); c.setLineDash([3,3]); c.strokeStyle='#d6b3ff'; c.lineWidth=2; c.beginPath(); c.arc(lx,ly,12,0,7); c.stroke(); c.restore();
+      c.fillStyle='#d6b3ff'; c.font='bold 13px monospace'; c.textAlign='center'; c.textBaseline='middle'; c.fillText('?',lx,ly);
+    }
+
+    // tikus
+    const mp=this.lerp(M), mx=mp.x*TILE, my=mp.y*TILE;
+    if(M.hidden){
+      const sh=Math.sin(t*20)*0.8;
+      c.fillStyle='#b9823f'; c.fillRect(mx+4+sh,my+9,TILE-8,TILE-12); c.fillStyle='#d9a55a'; c.fillRect(mx+5+sh,my+10,TILE-10,TILE-14);
+      c.fillStyle='#0d0d12'; c.fillRect(mx+12+sh,my+19,3,3); c.fillRect(mx+18+sh,my+19,3,3);
+      c.strokeStyle='#5bd68a'; c.lineWidth=3; c.beginPath(); c.arc(mx+16,my+2,7,-Math.PI/2,-Math.PI/2+Math.PI*2*(M.hideT/RULES.HIDE_MAX)); c.stroke();
+    } else {
+      const blink=M.invuln>0 && Math.floor(t*12)%2===0;
+      if(!blink){
+        if(g.effects.boost>0){ c.fillStyle='#6cc6ff88'; for(let k=0;k<3;k++) c.fillRect(mx+(M.face>0?-6:28),my+12+k*5,8,2); }
+        const fr=mp.moving?Math.floor(t*10)%2:0, img=this.spr.mouse[M.face>0?'r':'l'][fr];
+        c.drawImage(img,mx,my+(mp.moving?-(fr):0));
+      }
+      if(m.tile(M.x,M.y)===T.HIDE){ c.fillStyle='#5bd68a'; c.font='bold 11px monospace'; c.textAlign='center'; c.fillText('[E]',mx+16,my-3); }
+    }
+
+    // kucing
+    const cp=this.lerp(C), cx2=cp.x*TILE, cy2=cp.y*TILE;
+    const cfr=cp.moving?Math.floor(t*8)%2:0, cimg=this.spr.cat[C.face>0?'r':'l'][cfr];
+    c.drawImage(cimg,cx2,cy2);
+    if(g.effects.freeze>0){ c.fillStyle='rgba(120,220,255,0.45)'; c.fillRect(cx2+2,cy2+2,TILE-4,TILE-4); c.fillStyle='#fff'; c.fillRect(cx2+6+(t*30%20),cy2+4,2,2); c.fillRect(cx2+20-(t*25%14),cy2+14,2,2); }
+    const ic={ALERT:['!','#ffe066'],CHASE:['!!','#ff5d6c'],SEARCH:['?','#d6b3ff']}[ai.state] || (ai.distracted?['♥','#c08bff']:null);
+    if(ic){ c.font='bold 16px monospace'; c.textAlign='center'; c.textBaseline='alphabetic'; c.lineWidth=4; c.strokeStyle='#000'; c.strokeText(ic[0],cx2+16,cy2-1+Math.sin(t*10)*1.5); c.fillStyle=ic[1]; c.fillText(ic[0],cx2+16,cy2-1+Math.sin(t*10)*1.5); }
+  }
+}
+
+/* ======================= [4b] RENDERER 3D (Three.js) ======================
+   Tampilan 3D low-poly. Hanya MENGGAMBAR state game: tidak mengubah logika
+   engine maupun AI. Semua posisi diambil dari objek Game yang sama dengan 2D.
+   Koordinat: petak (x, y) di peta  →  dunia 3D (x+0.5, tinggi, y+0.5).        */
+class Renderer3D {
+  constructor(canvas){
+    this.cv=canvas;
+    if(THREE.ColorManagement) THREE.ColorManagement.legacyMode=false;   // warna hex dibaca sebagai sRGB
+    const R=this.r=new THREE.WebGLRenderer({canvas,antialias:true});
+    R.setPixelRatio(Math.min(2,window.devicePixelRatio||1));
+    R.shadowMap.enabled=true; R.shadowMap.type=THREE.PCFSoftShadowMap;
+    R.outputEncoding=THREE.sRGBEncoding;
+    this.scene=new THREE.Scene(); this.scene.background=new THREE.Color('#1a0f15');
+    this.cam=new THREE.PerspectiveCamera(38,1,0.04,300);
+    this.texCache={}; this.mode='overview'; this.yaw=0; this.tilt=0.62; this.zoom=1;
+    this.camT=new THREE.Vector3(); this.camD=20; this.level=null;
+    this.mHead=0; this.cHead=Math.PI; this.povDir=1; this.povYaw=Math.PI/2;
+
+    /* cahaya */
+    this.scene.add(new THREE.HemisphereLight('#d6c8ff','#3a2a1a',0.65));
+    const sun=this.sun=new THREE.DirectionalLight('#fff1dd',0.95);
+    sun.castShadow=true; sun.shadow.mapSize.set(2048,2048); sun.shadow.bias=-0.0008;
+    this.scene.add(sun,sun.target);
+
+    this.buildActors();
+    this.bindOrbit();
+  }
+
+  /* ---------- helper ---------- */
+  mat(color,o={}){ return new THREE.MeshStandardMaterial(Object.assign({color,roughness:0.8,flatShading:true},o)); }
+  mesh(geo,mat,shadow=true){ const m=new THREE.Mesh(geo,mat); m.castShadow=shadow; m.receiveShadow=true; return m; }
+  textTex(text,color){
+    const k=text+'|'+color; if(this.texCache[k]) return this.texCache[k];
+    const c=document.createElement('canvas'); c.width=c.height=128; const x=c.getContext('2d');
+    x.font='bold 78px system-ui,"Segoe UI Emoji","Apple Color Emoji",sans-serif'; x.textAlign='center'; x.textBaseline='middle';
+    x.lineWidth=12; x.strokeStyle='#000'; x.strokeText(text,64,68); x.fillStyle=color; x.fillText(text,64,68);
+    const t=new THREE.CanvasTexture(c); t.encoding=THREE.sRGBEncoding; return this.texCache[k]=t;
+  }
+  sprite(text,color,s){
+    const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:this.textTex(text,color),depthTest:false,transparent:true}));
+    sp.scale.set(s,s,1); sp.renderOrder=20; sp.userData.k=text+'|'+color; return sp;
+  }
+  setSprite(sp,text,color){ const k=text+'|'+color; if(sp.userData.k!==k){ sp.material.map=this.textTex(text,color); sp.material.needsUpdate=true; sp.userData.k=k; } }
+  flatTiles(color,opacity,count,size=0.94){
+    const g=new THREE.PlaneGeometry(size,size); g.rotateX(-Math.PI/2);
+    const m=new THREE.InstancedMesh(g,new THREE.MeshBasicMaterial({color,transparent:true,opacity,depthWrite:false}),count);
+    m.count=0; m.renderOrder=2; m.frustumCulled=false; return m;
+  }
+  setTile(im,i,x,z,y){ this._o.position.set(x+0.5,y,z+0.5); this._o.rotation.set(0,0,0); this._o.scale.set(1,1,1); this._o.updateMatrix(); im.setMatrixAt(i,this._o.matrix); }
+
+  /* ---------- model tikus, kucing, keju (dibuat sekali) ---------- */
+  buildActors(){
+    this._o=new THREE.Object3D();
+    const S=(r,w=8,h=6)=>new THREE.SphereGeometry(r,w,h);
+
+    /* Tikus: model menghadap +Z */
+    const mouse=this.mouse=new THREE.Group(), grey=this.mat('#a3a9b3'), pink=this.mat('#f39bb3'), black=this.mat('#111', {roughness:0.3});
+    this.mouseBodyMat=grey;
+    const body=this.mesh(S(0.2),grey); body.scale.set(1,0.8,1.35); body.position.y=0.18;
+    const head=this.mesh(S(0.14),grey); head.scale.set(1,0.9,1.25); head.position.set(0,0.25,0.25);
+    const nose=this.mesh(S(0.04,6,4),pink); nose.position.set(0,0.25,0.43);
+    const earG=new THREE.CylinderGeometry(0.09,0.09,0.025,10); earG.rotateX(Math.PI/2);
+    const e1=this.mesh(earG,pink), e2=this.mesh(earG,pink); e1.position.set(-0.11,0.38,0.2); e2.position.set(0.11,0.38,0.2);
+    const y1=this.mesh(S(0.03,6,4),black), y2=this.mesh(S(0.03,6,4),black); y1.position.set(-0.06,0.3,0.36); y2.position.set(0.06,0.3,0.36);
+    const tail=this.mesh(new THREE.CylinderGeometry(0.018,0.008,0.5,5),pink); tail.position.set(0,0.12,-0.45); tail.rotation.x=Math.PI/2-0.35;
+    mouse.add(body,head,nose,e1,e2,y1,y2,tail); this.scene.add(mouse);
+
+    /* Kotak persembunyian yang dipakai tikus (bergetar) + mata mengintip */
+    const hb=this.hideBox=new THREE.Group();
+    const hbm=this.mesh(new THREE.BoxGeometry(0.8,0.5,0.8),this.mat('#c8914a')); hbm.position.y=0.25;
+    const hy1=this.mesh(new THREE.BoxGeometry(0.07,0.07,0.02),this.mat('#111')), hy2=hy1.clone();
+    hy1.position.set(-0.1,0.3,0.41); hy2.position.set(0.1,0.3,0.41);
+    hb.add(hbm,hy1,hy2); hb.visible=false; this.scene.add(hb);
+    this.hideRingCv=document.createElement('canvas'); this.hideRingCv.width=this.hideRingCv.height=64;
+    this.hideRingTex=new THREE.CanvasTexture(this.hideRingCv);
+    this.hideRing=new THREE.Sprite(new THREE.SpriteMaterial({map:this.hideRingTex,depthTest:false,transparent:true}));
+    this.hideRing.scale.set(0.5,0.5,1); this.hideRing.renderOrder=20; this.scene.add(this.hideRing);
+    this.hintE=this.sprite('E','#5bd68a',0.45); this.scene.add(this.hintE);
+
+    /* Kucing: model menghadap +Z */
+    const cat=this.cat=new THREE.Group(), orange=this.catMat=this.mat('#f28a2e'), dark=this.mat('#b4561a'), white=this.mat('#fff4ea');
+    const cb=this.mesh(S(0.28,8,6),orange); cb.scale.set(0.85,0.72,1.4); cb.position.y=0.34;
+    const ch=this.mesh(S(0.21,8,6),orange); ch.position.set(0,0.58,0.36);
+    const mz=this.mesh(S(0.09,6,4),white); mz.scale.set(1.3,0.8,1); mz.position.set(0,0.52,0.53);
+    const earC=new THREE.ConeGeometry(0.08,0.17,4);
+    const ce1=this.mesh(earC,orange), ce2=this.mesh(earC,orange); ce1.position.set(-0.12,0.79,0.33); ce2.position.set(0.12,0.79,0.33);
+    const eyeM=new THREE.MeshStandardMaterial({color:'#5cff7a',emissive:'#2bff55',emissiveIntensity:0.9});
+    this.catEyeMat=eyeM;
+    const ce3=this.mesh(S(0.035,6,4),eyeM,false), ce4=ce3.clone(); ce3.position.set(-0.08,0.63,0.54); ce4.position.set(0.08,0.63,0.54);
+    const legG=new THREE.CylinderGeometry(0.05,0.05,0.24,6), legs=[];
+    for(const [lx,lz] of [[-0.14,0.25],[0.14,0.25],[-0.14,-0.25],[0.14,-0.25]]){ const l=this.mesh(legG,orange); l.position.set(lx,0.12,lz); legs.push(l); }
+    this.catLegs=legs;
+    const stripes=[]; for(let k=0;k<3;k++){ const s=this.mesh(new THREE.BoxGeometry(0.42,0.04,0.07),dark); s.position.set(0,0.53,-0.18+k*0.14); stripes.push(s); }
+    const ct=this.mesh(new THREE.CylinderGeometry(0.045,0.03,0.55,6),orange); ct.position.set(0,0.55,-0.48); ct.rotation.x=-0.6;
+    cat.add(cb,ch,mz,ce1,ce2,ce3,ce4,ct,...legs,...stripes); this.scene.add(cat);
+    this.catIcon=this.sprite('!','#ffe066',0.6); this.scene.add(this.catIcon);
+
+    /* Bentuk keju: prisma segitiga (irisan keju) */
+    const sh=new THREE.Shape(); sh.moveTo(-0.2,-0.12); sh.lineTo(0.2,-0.12); sh.lineTo(0.12,0.14); sh.closePath();
+    this.cheeseGeo=new THREE.ExtrudeGeometry(sh,{depth:0.16,bevelEnabled:false}); this.cheeseGeo.translate(0,0,-0.08); this.cheeseGeo.rotateX(-Math.PI/2);
+    this.cheeseMat=this.mat('#ffc93c',{emissive:'#5a3a00',emissiveIntensity:0.25});
+    this.goldMat=this.mat('#ffd84a',{emissive:'#ffb000',emissiveIntensity:0.55,metalness:0.4,roughness:0.35});
+
+    /* Umpan keju (decoy) */
+    this.decoy=new THREE.Group();
+    const dm=this.mesh(this.cheeseGeo,this.cheeseMat); dm.position.y=0.14;
+    this.decoyRing=new THREE.Mesh(new THREE.RingGeometry(0.36,0.44,32),new THREE.MeshBasicMaterial({color:'#c08bff',transparent:true,opacity:0.8,side:THREE.DoubleSide,depthWrite:false}));
+    this.decoyRing.rotation.x=-Math.PI/2; this.decoyRing.position.y=0.03;
+    this.decoy.add(dm,this.decoyRing); this.decoy.visible=false; this.scene.add(this.decoy);
+
+    /* Penanda posisi terakhir (SEARCH) */
+    this.lastMark=new THREE.Group();
+    const lr=new THREE.Mesh(new THREE.RingGeometry(0.3,0.38,24),new THREE.MeshBasicMaterial({color:'#d6b3ff',transparent:true,opacity:0.85,side:THREE.DoubleSide,depthWrite:false}));
+    lr.rotation.x=-Math.PI/2; lr.position.y=0.04; const lq=this.sprite('?','#d6b3ff',0.5); lq.position.y=0.55;
+    this.lastMark.add(lr,lq); this.lastMark.visible=false; this.scene.add(this.lastMark);
+
+    /* Visualisasi A* */
+    this.goalMark=new THREE.Mesh(new THREE.RingGeometry(0.36,0.46,4),new THREE.MeshBasicMaterial({color:'#ff4d6d',side:THREE.DoubleSide,depthWrite:false,transparent:true}));
+    this.goalMark.rotation.x=-Math.PI/2; this.goalMark.visible=false; this.scene.add(this.goalMark);
+    this.labels=[];
+  }
+
+  /* ---------- kamera: seret = putar, scroll = zoom, klik dua kali = reset ---------- */
+  bindOrbit(){
+    let drag=null;
+    this.cv.addEventListener('pointerdown',e=>{ if(this.mode==='pov') return; drag={x:e.clientX,y:e.clientY}; this.cv.setPointerCapture(e.pointerId); });
+    this.cv.addEventListener('pointermove',e=>{ if(!drag) return;
+      this.yaw-=(e.clientX-drag.x)*0.008; this.tilt=clamp(this.tilt-(e.clientY-drag.y)*0.005,0.12,1.15); drag={x:e.clientX,y:e.clientY}; });
+    const up=()=>{ drag=null; }; this.cv.addEventListener('pointerup',up); this.cv.addEventListener('pointercancel',up);
+    this.cv.addEventListener('wheel',e=>{ if(this.mode==='pov') return; e.preventDefault(); this.zoom=clamp(this.zoom*(e.deltaY>0?1.1:0.9),0.45,1.8); },{passive:false});
+    this.cv.addEventListener('dblclick',()=>this.resetCam());
+  }
+  resetCam(){ this.yaw=0; this.tilt=this.mode==='follow'?0.85:0.62; this.zoom=1; }
+  setMode(m){
+    this.mode=m; this.resetCam();
+    this.cam.fov=m==='pov'?78:38; this.cam.updateProjectionMatrix();
+    if(m==='pov'){ this.povYaw=Math.atan2(DIR4[this.povDir].x,DIR4[this.povDir].y); this.snapCam=true; }
+  }
+  /* arah hadap tikus (0..3 = atas, kanan, bawah, kiri) dari sudut model */
+  headingIndex(){ const dx=Math.sin(this.mHead), dz=Math.cos(this.mHead); return Math.abs(dx)>Math.abs(dz)?(dx>0?1:3):(dz>0?2:0); }
+
+  /* ---------- bangun level (dipanggil saat level dimulai) ---------- */
+  setGame(g){
+    const m=g.map, W=m.w, H=m.h;
+    if(this.level){ this.scene.remove(this.level); this.level.traverse(o=>{ if(o.geometry) o.geometry.dispose(); if(o.material&&o.material.map) o.material.map.dispose(); }); }
+    const L=this.level=new THREE.Group(); this.scene.add(L);
+    const rng=mulberry32(g.levelIndex*977+13);
+
+    /* ukuran kanvas mengikuti proporsi peta */
+    this.mapAspect=H/W; this.sizeKey=''; this.resize();
+
+    /* lantai: tekstur papan kayu digambar di canvas */
+    const fc=document.createElement('canvas'); fc.width=W*32; fc.height=H*32; const c=fc.getContext('2d');
+    for(let y=0;y<H;y++) for(let x=0;x<W;x++){
+      const X=x*32, Y=y*32;
+      c.fillStyle=((x+y)%2)?'#c39557':'#c99c5e'; c.fillRect(X,Y,32,32);
+      c.fillStyle='#a87b45'; c.fillRect(X,Y+15,32,1); c.fillRect(X+((y%2)?8:24),Y,1,15); c.fillRect(X+((y%2)?24:8),Y+16,1,16);
+      if(rng()<0.25){ c.fillStyle='#b58650'; c.fillRect(X+4+rng()*20|0,Y+4+rng()*20|0,3,2); }
+    }
+    const ft=new THREE.CanvasTexture(fc); ft.encoding=THREE.sRGBEncoding; ft.anisotropy=4;
+    const floor=new THREE.Mesh(new THREE.PlaneGeometry(W,H),new THREE.MeshStandardMaterial({map:ft,roughness:0.95}));
+    floor.rotation.x=-Math.PI/2; floor.position.set(W/2,0,H/2); floor.receiveShadow=true; L.add(floor);
+
+    /* semua benda statis = kotak-kotak (1 InstancedMesh supaya ringan) */
+    const boxes=[]; const add=(x,y,z,sx,sy,sz,col,rx=0,ry=0)=>boxes.push({x,y,z,sx,sy,sz,col,rx,ry});
+    const books=['#e04848','#3fae5a','#3d7fe0','#f2c230','#e7e2d4','#d76fd0'];
+    this.hides=[];
+    for(let y=0;y<H;y++) for(let x=0;x<W;x++){
+      const t=m.tile(x,y), cx=x+0.5, cz=y+0.5;
+      if(t===T.WALL){
+        const v=rng()*0.06;
+        add(cx,0.45,cz,1,0.9,1,new THREE.Color('#cf6b9b').offsetHSL(0,0,v-0.03).getStyle());
+        add(cx,0.92,cz,1.001,0.06,1.001,'#f4a3c8');
+      } else if(t===T.RACK){
+        for(const [px,pz] of [[-0.42,-0.32],[0.42,-0.32],[-0.42,0.32],[0.42,0.32]]) add(cx+px,0.42,cz+pz,0.06,0.84,0.06,'#5e3618');
+        for(const sy of [0.08,0.42,0.78]) add(cx,sy,cz,0.92,0.05,0.72,'#8c5a2b');
+        for(const sy of [0.105,0.445]) for(let k=0;k<3;k++){ const h=0.14+rng()*0.12; add(cx-0.28+k*0.28,sy+h/2,cz,0.2,h,0.36+rng()*0.2,books[(rng()*books.length)|0]); }
+        if(rng()<0.6){ const h=0.12; add(cx+(rng()-0.5)*0.4,0.805+h/2,cz,0.26,h,0.3,books[(rng()*books.length)|0]); }
+      } else if(t===T.CRATE){
+        const s=0.84; add(cx,s/2,cz,s,s,s,'#b06f30',0,(rng()-0.5)*0.2);
+        for(const [px,pz] of [[-1,-1],[1,-1],[-1,1],[1,1]]) add(cx+px*s/2,s/2,cz+pz*s/2,0.09,s+0.01,0.09,'#6e3f15');
+        add(cx,s,cz-s/2,s,0.08,0.09,'#6e3f15'); add(cx,s,cz+s/2,s,0.08,0.09,'#6e3f15');
+        add(cx-s/2,s,cz,0.09,0.08,s,'#6e3f15'); add(cx+s/2,s,cz,0.09,0.08,s,'#6e3f15');
+        add(cx,s/2,cz+s/2+0.005,0.08,s*1.25,0.02,'#6e3f15',0,0); boxes[boxes.length-1].rz=0.785;
+        add(cx,s/2,cz+s/2+0.005,0.08,s*1.25,0.02,'#6e3f15',0,0); boxes[boxes.length-1].rz=-0.785;
+      } else if(t===T.HIDE){
+        add(cx,0.23,cz,0.74,0.46,0.74,'#c8914a');
+        add(cx,0.462,cz,0.62,0.01,0.62,'#3b2a1a');
+        add(cx,0.52,cz-0.47,0.74,0.03,0.28,'#e0ad66',-0.65); add(cx,0.52,cz+0.47,0.74,0.03,0.28,'#e0ad66',0.65);
+        this.hides.push({x,y});
+      }
+    }
+    const im=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),this.mat('#ffffff',{roughness:0.85}),boxes.length);
+    const o=this._o, col=new THREE.Color();
+    boxes.forEach((b,i)=>{ o.position.set(b.x,b.y,b.z); o.rotation.set(b.rx||0,b.ry||0,b.rz||0); o.scale.set(b.sx,b.sy,b.sz); o.updateMatrix(); im.setMatrixAt(i,o.matrix); im.setColorAt(i,col.set(b.col)); });
+    im.castShadow=im.receiveShadow=true; L.add(im);
+
+    /* cincin hijau penanda kardus */
+    this.hideRingMat=new THREE.MeshBasicMaterial({color:'#5bd68a',transparent:true,opacity:0.7,side:THREE.DoubleSide,depthWrite:false});
+    for(const h of this.hides){ const r=new THREE.Mesh(new THREE.RingGeometry(0.43,0.49,4,1,Math.PI/4),this.hideRingMat); r.rotation.x=-Math.PI/2; r.position.set(h.x+0.5,0.02,h.y+0.5); L.add(r); }
+
+    /* pintu keluar: panel yang turun ke lantai saat terbuka */
+    const ex=m.exit.x+0.5, ez=m.exit.y+0.5;
+    this.doorMat=this.mat('#6f6a78',{emissive:'#000000'});
+    this.door=this.mesh(new THREE.BoxGeometry(0.96,0.9,0.96),this.doorMat); this.door.position.set(ex,0.45,ez); L.add(this.door);
+    this.doorGlow=new THREE.Mesh(new THREE.PlaneGeometry(1.3,1.3),new THREE.MeshBasicMaterial({color:'#5bd68a',transparent:true,opacity:0,depthWrite:false}));
+    this.doorGlow.rotation.x=-Math.PI/2; this.doorGlow.position.set(ex,0.03,ez); L.add(this.doorGlow);
+    this.doorIcon=this.sprite('🔒','#ff5d6c',0.55); this.doorIcon.position.set(ex,1.35,ez); L.add(this.doorIcon);
+    this.doorLight=new THREE.PointLight('#5bd68a',0,4); this.doorLight.position.set(ex,1,ez); L.add(this.doorLight);
+
+    /* keju & item (posisi tetap selama level) */
+    this.cheeseMeshes=g.cheeses.map(ch=>{ const mm=this.mesh(this.cheeseGeo,ch.golden?this.goldMat:this.cheeseMat); mm.position.set(ch.x+0.5,0.18,ch.y+0.5); if(ch.golden) mm.scale.setScalar(1.25); L.add(mm); return mm; });
+    const itemCol={speed:'#2f6fd6',decoy:'#8c4bd6',freeze:'#2bb3c9'};
+    this.itemMeshes=g.items.map(it=>{
+      const grp=new THREE.Group();
+      const gem=this.mesh(new THREE.OctahedronGeometry(0.17),this.mat(itemCol[it.type],{emissive:itemCol[it.type],emissiveIntensity:0.45}));
+      gem.position.y=0.3; const ic=this.sprite(ITEM_INFO[it.type].icon,'#fff',0.38); ic.position.y=0.72;
+      grp.add(gem,ic); grp.position.set(it.x+0.5,0,it.y+0.5); grp.userData.gem=gem; L.add(grp); return grp;
+    });
+
+    /* area pandang kucing & visualisasi A* (petak datar transparan) */
+    const R=Math.ceil(g.cfg.vision); this.visionR=R;
+    this.vision=this.flatTiles('#fffaa0',0.2,(2*R+1)*(2*R+1)); L.add(this.vision);
+    this.closedT=this.flatTiles('#4aa3ff',0.35,W*H,0.86); this.openT=this.flatTiles('#ffd54a',0.45,W*H,0.86);
+    this.pathT=this.flatTiles('#ff4d6d',0.85,W*H,0.42); L.add(this.closedT,this.openT,this.pathT);
+    this.labels.forEach(s=>this.scene.remove(s)); this.labels=[]; this.planRef=null;
+
+    /* matahari & bayangan menutupi seluruh peta */
+    const S=Math.max(W,H)*0.75;
+    this.sun.position.set(W/2-W*0.35,Math.max(W,H)*1.1,H/2+H*0.55); this.sun.target.position.set(W/2,0,H/2);
+    Object.assign(this.sun.shadow.camera,{left:-S,right:S,top:S,bottom:-S,near:0.5,far:Math.max(W,H)*4}); this.sun.shadow.camera.updateProjectionMatrix();
+
+    /* kamera mulai dari tengah peta */
+    this.mapW=W; this.mapH=H; this.camT.set(W/2,0,H/2); this.camD=this.fitDist(); this.mHead=0;
+  }
+  /* kanvas memenuhi lebar panel; tinggi mengikuti proporsi peta */
+  resize(){
+    const wrap=this.cv.parentElement; if(!wrap||!this.mapAspect) return;
+    const w=Math.max(320,wrap.clientWidth-12), h=Math.round(Math.min(w*this.mapAspect*1.02+40,window.innerHeight*0.74));
+    const k=w+'x'+h; if(k===this.sizeKey) return; this.sizeKey=k;
+    this.r.setSize(w,h); this.cam.aspect=w/h; this.cam.updateProjectionMatrix();
+  }
+  fitDist(){ const f=Math.tan(38*Math.PI/360); return Math.max(this.mapH*0.62, this.mapW*0.62/this.cam.aspect)/f+1.5; }
+
+  lerpPos(e){ const k=e.dur>0?1-clamp(e.cool,0,e.dur)/e.dur:1; return {x:e.px+(e.x-e.px)*k, y:e.py+(e.y-e.py)*k, moving:e.cool>0}; }
+  turn(cur,target,k){ let d=target-cur; while(d>Math.PI) d-=2*Math.PI; while(d<-Math.PI) d+=2*Math.PI; return cur+d*k; }
+
+  /* ---------- gambar satu frame ---------- */
+  draw(g,o){
+    if(!this.level) return;
+    this.resize();
+    const m=g.map, t=o.t, ai=g.ai, M=g.mouse, C=g.cat;
+
+    /* tikus */
+    const mp=this.lerpPos(M);
+    if(M.x!==M.px||M.y!==M.py) this.mTarget=Math.atan2(M.x-M.px,M.y-M.py);
+    if(this.mTarget!=null) this.mHead=this.turn(this.mHead,this.mTarget,0.3);
+    this.mouse.position.set(mp.x+0.5,mp.moving?Math.abs(Math.sin(t*22))*0.05:0,mp.y+0.5);
+    this.mouse.rotation.y=this.mHead;
+    const blink=M.invuln>0&&Math.floor(t*12)%2===0;
+    const pov=this.mode==='pov';
+    this.mouse.visible=!M.hidden&&!blink&&!pov;
+    this.mouseBodyMat.emissive.set(g.effects.boost>0?'#2f7fff':'#000'); this.mouseBodyMat.emissiveIntensity=g.effects.boost>0?0.5+0.3*Math.sin(t*15):0;
+    this.hideBox.visible=M.hidden&&!pov;
+    if(M.hidden){
+      this.hideBox.position.set(M.x+0.5+Math.sin(t*20)*0.02,0,M.y+0.5); this.hideBox.rotation.y=this.mHead;
+      const x=this.hideRingCv.getContext('2d'); x.clearRect(0,0,64,64); x.lineWidth=9; x.strokeStyle='#0009'; x.beginPath(); x.arc(32,32,22,0,7); x.stroke();
+      x.strokeStyle='#5bd68a'; x.beginPath(); x.arc(32,32,22,-Math.PI/2,-Math.PI/2+Math.PI*2*(M.hideT/RULES.HIDE_MAX)); x.stroke();
+      this.hideRingTex.needsUpdate=true;
+    }
+    this.hideRing.visible=M.hidden&&!pov; this.hideRing.position.set(M.x+0.5,1.0,M.y+0.5);
+    this.hintE.visible=!pov&&!M.hidden&&m.tile(M.x,M.y)===T.HIDE; this.hintE.position.set(mp.x+0.5,0.95,mp.y+0.5);
+
+    /* kucing: menghadap ke arah pandangan AI (facing) */
+    const cp=this.lerpPos(C);
+    this.cHead=this.turn(this.cHead,Math.atan2(ai.facing.x,ai.facing.y),0.18);
+    this.cat.position.set(cp.x+0.5,0,cp.y+0.5); this.cat.rotation.y=this.cHead;
+    this.catLegs.forEach((l,i)=>{ l.rotation.x=cp.moving?Math.sin(t*16+(i%3?Math.PI:0))*0.5:0; });
+    const frozen=g.effects.freeze>0;
+    this.catMat.color.set(frozen?'#8fdcff':'#f28a2e'); this.catMat.emissive.set(frozen?'#2a7fa8':'#000');
+    this.catEyeMat.color.set(ai.state==='CHASE'?'#ff4d6d':'#5cff7a'); this.catEyeMat.emissive.set(ai.state==='CHASE'?'#ff1030':'#2bff55');
+    const ic={ALERT:['!','#ffe066'],CHASE:['!!','#ff5d6c'],SEARCH:['?','#d6b3ff']}[ai.state]||(ai.distracted?['♥','#c08bff']:null);
+    this.catIcon.visible=!!ic;
+    if(ic){ this.setSprite(this.catIcon,ic[0],ic[1]); this.catIcon.position.set(cp.x+0.5,1.25+Math.sin(t*8)*0.05,cp.y+0.5); }
+
+    /* area pandang kucing: fungsi persepsi yang SAMA dengan AI */
+    const vc={PATROL:['#fffaa0',0.2],ALERT:['#ffd23c',0.32],CHASE:['#ff465a',0.3],SEARCH:['#be8cff',0.26]}[ai.state];
+    this.vision.material.color.set(vc[0]); this.vision.material.opacity=vc[1];
+    let n=0; const R=this.visionR;
+    for(let y=C.y-R;y<=C.y+R;y++) for(let x=C.x-R;x<=C.x+R;x++){
+      if(!m.inBounds(x,y)||m.blocksSight(x,y)) continue;
+      if(Perception.tileVisible(m,C,ai.facing,x,y,g.cfg).ok) this.setTile(this.vision,n++,x,y,0.015);
+    }
+    this.vision.count=n; this.vision.instanceMatrix.needsUpdate=true;
+
+    /* pintu */
+    const open=m.exitOpen;
+    this.door.position.y+=((open?-0.86:0.45)-this.door.position.y)*0.08;
+    this.doorMat.color.set(open?'#1f6b3e':'#6f6a78'); this.doorMat.emissive.set(open?'#1f8a4e':'#3a0008');
+    this.doorGlow.material.opacity=open?0.35+0.25*Math.sin(t*6):0; this.doorLight.intensity=open?1.4:0;
+    this.setSprite(this.doorIcon,open?'➜':'🔒',open?'#5bd68a':'#ff5d6c');
+    this.hideRingMat.opacity=0.45+0.3*Math.sin(t*3);
+
+    /* keju & item */
+    g.cheeses.forEach((ch,i)=>{ const mm=this.cheeseMeshes[i]; mm.visible=!ch.taken; mm.rotation.y=t*(ch.golden?2:0.8)+i; mm.position.y=0.18+Math.sin(t*3+ch.x)*0.04; });
+    g.items.forEach((it,i)=>{ const grp=this.itemMeshes[i]; grp.visible=!it.taken; grp.userData.gem.rotation.y=t*2; grp.userData.gem.position.y=0.3+Math.sin(t*4+i)*0.05; });
+    this.decoy.visible=!!g.decoy;
+    if(g.decoy){ this.decoy.position.set(g.decoy.x+0.5,0,g.decoy.y+0.5); const s=1+((t*1.5)%1)*0.4; this.decoyRing.scale.set(s,s,1); this.decoyRing.material.opacity=0.9-((t*1.5)%1)*0.6; }
+
+    /* posisi terakhir yang diketahui (SEARCH) */
+    this.lastMark.visible=ai.state==='SEARCH'&&!!ai.lastKnown;
+    if(this.lastMark.visible) this.lastMark.position.set(ai.lastKnown.x+0.5,0,ai.lastKnown.y+0.5);
+
+    /* visualisasi A* (tombol V) */
+    this.drawAStar(g,o.vis&&ai.lastPlan?ai.lastPlan:null);
+
+    /* kamera: mata tikus (first-person) */
+    if(pov){
+      if(M.x!==M.px||M.y!==M.py) this.mHead=Math.atan2(M.x-M.px,M.y-M.py);
+      const target=Math.atan2(DIR4[this.povDir].x,DIR4[this.povDir].y);
+      this.povYaw=this.snapCam?target:this.turn(this.povYaw,target,0.22); this.snapCam=false;
+      const fx=Math.sin(this.povYaw), fz=Math.cos(this.povYaw), bob=mp.moving?Math.sin(t*22)*0.012:0;
+      this.cam.position.set(mp.x+0.5-fx*0.22,0.27+bob,mp.y+0.5-fz*0.22);
+      this.cam.lookAt(mp.x+0.5+fx*3,0.2,mp.y+0.5+fz*3);
+      this.r.render(this.scene,this.cam);
+      return;
+    }
+    /* kamera: dari atas / mengikuti tikus */
+    const W=this.mapW, H=this.mapH;
+    let tx, tz, dist;
+    if(this.mode==='follow'){ tx=mp.x+0.5; tz=mp.y+0.5; dist=7.5*this.zoom; }
+    else { tx=W/2; tz=H/2+0.4; dist=this.fitDist()*this.zoom; }
+    this.camT.x+=(tx-this.camT.x)*0.1; this.camT.z+=(tz-this.camT.z)*0.1; this.camD+=(dist-this.camD)*0.1;
+    const st=Math.sin(this.tilt), ct=Math.cos(this.tilt);
+    this.cam.position.set(this.camT.x+this.camD*st*Math.sin(this.yaw),this.camD*ct,this.camT.z+this.camD*st*Math.cos(this.yaw));
+    this.cam.lookAt(this.camT);
+    this.r.render(this.scene,this.cam);
+  }
+
+  drawAStar(g,pl){
+    const on=!!pl; this.closedT.visible=this.openT.visible=this.pathT.visible=this.goalMark.visible=on;
+    this.labels.forEach(s=>s.visible=false);
+    if(!on) return;
+    const W=g.map.w;
+    if(this.planRef!==pl){
+      this.planRef=pl;
+      pl.expanded.forEach((i,k)=>this.setTile(this.closedT,k,i%W,(i/W)|0,0.025)); this.closedT.count=pl.expanded.length; this.closedT.instanceMatrix.needsUpdate=true;
+      pl.open.forEach((i,k)=>this.setTile(this.openT,k,i%W,(i/W)|0,0.03)); this.openT.count=pl.open.length; this.openT.instanceMatrix.needsUpdate=true;
+      const path=pl.found?pl.path:[];
+      path.forEach((p,k)=>this.setTile(this.pathT,k,p.x,p.y,0.04)); this.pathT.count=path.length; this.pathT.instanceMatrix.needsUpdate=true;
+      this.goalMark.position.set(pl.goal.x+0.5,0.05,pl.goal.y+0.5);
+    }
+    const path=pl.found?pl.path:[];
+    path.forEach((p,k)=>{
+      let s=this.labels[k]; if(!s){ s=this.sprite('0','#fff',0.42); this.labels.push(s); this.scene.add(s); }
+      const f=pl.g[p.y*W+p.x]+AStar.heuristic(p,pl.goal);
+      this.setSprite(s,String(f),'#ffd0da'); s.visible=true; s.position.set(p.x+0.5,0.32,p.y+0.5);
+    });
+  }
+}
+
+/* ======================= [5] UI / INPUT / AUDIO ====================== */
+const Store={
+  get(k,d){ try{ const v=localStorage.getItem('mouseEscape.'+k); return v==null?d:JSON.parse(v); }catch(e){ return d; } },
+  set(k,v){ try{ localStorage.setItem('mouseEscape.'+k,JSON.stringify(v)); }catch(e){} }
+};
+const Sound={
+  ctx:null, on:true,
+  init(){ if(!this.ctx){ try{ this.ctx=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} } if(this.ctx&&this.ctx.state==='suspended') this.ctx.resume().catch(()=>{}); },
+  tone(f,d,type,vol,slide,delay){
+    if(!this.on||!this.ctx) return;
+    try{ const t=this.ctx.currentTime+(delay||0), o=this.ctx.createOscillator(), g=this.ctx.createGain();
+      o.type=type||'square'; o.frequency.setValueAtTime(f,t); if(slide) o.frequency.linearRampToValueAtTime(Math.max(40,f+slide),t+d);
+      g.gain.setValueAtTime(vol||0.05,t); g.gain.exponentialRampToValueAtTime(0.0001,t+d);
+      o.connect(g); g.connect(this.ctx.destination); o.start(t); o.stop(t+d+0.02); }catch(e){}
+  },
+  play(n){
+    switch(n){
+      case 'cheese': this.tone(880,0.07); this.tone(1320,0.09,'square',0.05,0,0.06); break;
+      case 'golden': [784,988,1175,1568].forEach((f,i)=>this.tone(f,0.08,'square',0.05,0,i*0.06)); break;
+      case 'door': [523,659,784,1047].forEach((f,i)=>this.tone(f,0.12,'triangle',0.08,0,i*0.09)); break;
+      case 'alert': this.tone(700,0.12,'sawtooth',0.04,200); break;
+      case 'chase': this.tone(420,0.18,'sawtooth',0.05,-120); this.tone(420,0.18,'sawtooth',0.05,-120,0.2); break;
+      case 'lost': this.tone(300,0.15,'triangle',0.05,-100); break;
+      case 'life': this.tone(330,0.45,'sawtooth',0.08,-260); break;
+      case 'item': this.tone(600,0.08,'triangle',0.06,400); break;
+      case 'use': this.tone(500,0.15,'triangle',0.06,500); break;
+      case 'hide': this.tone(220,0.1,'triangle',0.07,-60); break;
+      case 'win': [523,659,784,659,784,1047].forEach((f,i)=>this.tone(f,0.13,'square',0.05,0,i*0.11)); break;
+      case 'over': [392,330,262,196].forEach((f,i)=>this.tone(f,0.22,'triangle',0.07,0,i*0.18)); break;
+    }
+  }
+};
+
+const UI={
+  game:null, renderer:null, r3d:null, view:'top', povDir:1, prevHeld:[], levelIndex:0, paused:false, vis:false, logOpen:true, held:[], prevState:'PATROL', lastLogId:0,
+  $(id){ return document.getElementById(id); },
+
+  boot(){
+    Sound.on=Store.get('sound',true);
+    this.unlocked=Store.get('unlocked',1); this.best=Store.get('best',{});
+    this.renderer=new Renderer(this.$('board'));
+    try{ if(window.THREE) this.r3d=new Renderer3D(this.$('board3d')); }catch(e){ console.warn('WebGL/3D tidak tersedia:',e); this.r3d=null; }
+    this.view=this.r3d?Store.get('view','top'):'2d';
+    document.querySelectorAll('.viewseg button').forEach(b=>{ b.onclick=()=>this.setView(b.dataset.view); if(!this.r3d&&b.dataset.view!=='2d') b.disabled=true; });
+    this.applyView();
+    this.buildMenu(); this.bindKeys(); this.bindButtons(); this.bindTouch(); this.refreshSoundButtons();
+    this.menuSprites=buildSprites(2);
+    let last=performance.now();
+    const loop=(now)=>{ const dt=Math.min(0.05,(now-last)/1000); last=now; this.frame(dt,now/1000); requestAnimationFrame(loop); };
+    requestAnimationFrame(loop);
+  },
+
+  /* ---------- menu ---------- */
+  buildMenu(){
+    const grid=this.$('levelGrid'); grid.innerHTML='';
+    LEVELS.forEach((L,i)=>{
+      const b=document.createElement('button'); const locked=i>=this.unlocked;
+      b.className='lvl'+(locked?' locked':'');
+      b.innerHTML=`<b>${locked?'🔒':i+1}</b><span>${L.name}</span><em>${this.best[i]?'★ '+this.best[i]:''}</em>`;
+      b.onclick=()=>{ if(locked){ this.toastMenu(); return; } Sound.init(); this.startLevel(i); };
+      grid.appendChild(b);
+    });
+  },
+  toastMenu(){},
+  drawMenuArt(t){
+    const cv=this.$('menuArt'); if(!cv||!this.menuSprites) return; const c=cv.getContext('2d'); c.imageSmoothingEnabled=false;
+    c.clearRect(0,0,cv.width,cv.height);
+    c.fillStyle='#3d1c2e'; c.fillRect(0,48,cv.width,16); c.fillStyle='#55283f'; for(let x=0;x<cv.width;x+=16) c.fillRect(x,48,1,16);
+    const span=cv.width+120, p=(t*60)%span-60;
+    for(let k=0;k<4;k++){ const cx=((k*70+20)%cv.width); if(cx>p+10) drawCheese(c,cx,40,8,k===2,t); }
+    const fr=Math.floor(t*10)%2;
+    c.drawImage(this.menuSprites.mouse.r[fr],p,16+(fr?-1:0));
+    c.drawImage(this.menuSprites.cat.r[Math.floor(t*8)%2],p-58,16);
+    c.font='bold 14px monospace'; c.fillStyle='#ff5d6c'; c.fillText('!!',p-42,14);
+  },
+
+  /* ---------- level ---------- */
+  startLevel(i){
+    this.levelIndex=i; this.paused=false; this.prevState='PATROL'; this.lastLogId=0; this.held=[];
+    this.game=new Game(i,{onEvent:(t,d)=>this.onGameEvent(t,d)});
+    this.renderer.setGame(this.game);
+    if(this.r3d) this.r3d.setGame(this.game);
+    { const m=this.game.map, s=m.mouseSpawn; this.povDir=[1,2,3,0].find(k=>m.mousePassable(s.x+DIR4[k].x,s.y+DIR4[k].y)) ?? 1; this.prevHeld=[]; this.applyView(); }
+    this.$('menu').classList.add('hidden'); this.$('game').classList.remove('hidden');
+    this.$('lvlName').innerHTML=`LEVEL ${i+1} — ${LEVELS[i].name} <small>· ${LEVELS[i].tagline}</small>`;
+    this.$('hudTarget').textContent=LEVELS[i].minCheese;
+    this.$('logList').innerHTML='';
+    this.closeModal(); this.updatePauseBtn();
+    this.toast(`Kumpulkan ${LEVELS[i].minCheese} keju untuk membuka pintu!`);
+  },
+  toMenu(){ this.game=null; this.closeModal(); this.$('game').classList.add('hidden'); this.$('menu').classList.remove('hidden'); this.buildMenu(); },
+  restart(){ if(this.game) this.startLevel(this.levelIndex); },
+  togglePause(force){
+    if(!this.game||this.game.status!=='playing') return;
+    this.paused=force!=null?force:!this.paused; this.updatePauseBtn();
+    if(this.paused) this.modal(`<h2>⏸ PAUSED</h2><p>Permainan dijeda. Kamu bisa membuka <b>A* View</b> dan <b>AI Log</b> untuk menjelaskan keputusan kucing.</p>`,
+      [{label:'⌂ Menu',fn:()=>this.toMenu()},{label:'↻ Restart',fn:()=>this.restart()},{label:'▶ Lanjut',cls:'primary',fn:()=>this.togglePause(false)}]);
+    else this.closeModal();
+  },
+  updatePauseBtn(){ this.$('btnPause').textContent=this.paused?'▶ Resume':'⏸ Pause'; },
+
+  onGameEvent(type,d){
+    const g=this.game;
+    switch(type){
+      case 'cheese': Sound.play(d.golden?'golden':'cheese'); if(d.golden) this.toast('Golden Cheese! +30'); break;
+      case 'door': Sound.play('door'); this.toast('🚪 Pintu keluar TERBUKA!'); break;
+      case 'item': Sound.play('item'); this.toast(`Dapat ${ITEM_INFO[d].name}! (Space untuk pakai)`); break;
+      case 'use': Sound.play('use'); this.toast(`${ITEM_INFO[d].icon} ${ITEM_INFO[d].name}!`); break;
+      case 'hide': Sound.play('hide'); break;
+      case 'hint': this.toast(d); break;
+      case 'life': Sound.play('life'); this.flash(); this.toast(d==='caught'?'😿 Tertangkap kucing! -1 nyawa':'⏱ Chase Timer habis! -1 nyawa'); break;
+      case 'win': Sound.play('win'); setTimeout(()=>this.showWin(),350); break;
+      case 'over': Sound.play('over'); setTimeout(()=>this.showGameOver(),350); break;
+    }
+  },
+  showWin(){
+    const g=this.game, r=g.result, i=g.levelIndex;
+    if(i+1>=this.unlocked && i+1<LEVELS.length){ this.unlocked=i+2; Store.set('unlocked',this.unlocked); }
+    if(!this.best[i]||r.total>this.best[i]){ this.best[i]=r.total; Store.set('best',this.best); }
+    const last=i===LEVELS.length-1;
+    const table=`<table class="score-table">
+      <tr><td>Keju (${g.collected} dikumpulkan)</td><td>${r.cheese}</td></tr>
+      <tr><td>Bonus nyawa (${g.lives} × ${RULES.LIFE_BONUS})</td><td>${r.lifeBonus}</td></tr>
+      <tr><td>Bonus sisa Chase Timer (${Math.floor(g.chaseTimer)} s × ${RULES.TIME_BONUS})</td><td>${r.timeBonus}</td></tr>
+      <tr class="total"><td>SKOR AKHIR</td><td>${r.total}</td></tr></table>`;
+    if(last) this.modal(`<h2>🏆 THE GREAT ESCAPE!</h2><p>Si tikus berhasil kabur dari kelima gudang. Kucing AI-nya kalah strategi!</p>${table}`,
+      [{label:'⌂ Menu',fn:()=>this.toMenu()},{label:'↻ Main lagi',cls:'primary',fn:()=>this.restart()}]);
+    else this.modal(`<h2>🧀 LEVEL ${i+1} SELESAI!</h2><p>${LEVELS[i].name} berhasil dilewati. Level ${i+2} — <b>${LEVELS[i+1].name}</b> terbuka.</p>${table}`,
+      [{label:'⌂ Menu',fn:()=>this.toMenu()},{label:'↻ Ulangi',fn:()=>this.restart()},{label:'▶ Level berikutnya',cls:'primary',fn:()=>this.startLevel(i+1)}]);
+  },
+  showGameOver(){
+    const g=this.game;
+    this.modal(`<h2 style="color:var(--bad)">GAME OVER</h2><p>Nyawa habis. Keju terkumpul: <b>${g.collected}/${g.cfg.minCheese}</b> · Skor: <b>${g.score}</b></p>
+      <p style="color:var(--muted)">Tips: perhatikan area pandang kucing (petak berwarna), sembunyi di kardus saat dikejar, dan pakai Cheese Decoy untuk mengalihkan perhatian.</p>`,
+      [{label:'⌂ Menu',fn:()=>this.toMenu()},{label:'↻ Coba lagi',cls:'primary',fn:()=>this.restart()}]);
+  },
+
+  /* ---------- main loop ---------- */
+  frame(dt,t){
+    if(!this.game){ this.drawMenuArt(t); return; }
+    const g=this.game;
+    if(!this.paused && !this.modalOpen){ g.input.dir=this.inputDir(); g.update(dt); }
+    if(g.ai.state!==this.prevState){
+      if(g.ai.state==='ALERT') Sound.play('alert'); else if(g.ai.state==='CHASE') Sound.play('chase'); else if(this.prevState==='CHASE') Sound.play('lost');
+      this.prevState=g.ai.state;
+    }
+    const is3d=this.view!=='2d'&&this.r3d;
+    if(!is3d||this.view==='pov') this.renderer.draw(g,{t,vis:this.vis});   // 2D (atau minimap di mode mata tikus)
+    if(is3d){ this.r3d.povDir=this.povDir; this.r3d.draw(g,{t,vis:this.vis}); }
+    if(this.view==='pov'&&is3d){
+      this.$('povCompass').textContent='Menghadap '+['↑ Utara','→ Timur','↓ Selatan','← Barat'][this.povDir];
+      this.$('povHide').classList.toggle('hidden',!g.mouse.hidden); if(g.mouse.hidden) this.$('povHideT').textContent=g.mouse.hideT.toFixed(1)+' s';
+    }
+    this.updateHUD();
+    this.updateLog();
+  },
+  updateHUD(){
+    const g=this.game, $=(id)=>this.$(id), ai=g.ai;
+    $('hudCheese').textContent=`🧀 ${g.collected}`;
+    $('cheeseBar').style.width=Math.min(100,g.collected/g.cfg.minCheese*100)+'%';
+    const dp=$('doorPill'); dp.textContent=g.map.exitOpen?'PINTU TERBUKA':'PINTU TERKUNCI'; dp.className='pill '+(g.map.exitOpen?'door-open':'door-locked');
+    $('hudScore').textContent=g.score;
+    let h=''; for(let i=0;i<RULES.LIVES;i++) h+=`<span class="${i<g.lives?'live':'lost'}">♥</span>`; if($('hudLives').innerHTML!==h) $('hudLives').innerHTML=h;
+    $('hudTimer').textContent=g.chaseTimer.toFixed(1)+'s';
+    const tb=$('timerBar'), pct=g.chaseTimer/RULES.CHASE_TIME; tb.style.width=(pct*100)+'%'; tb.style.background=pct>0.5?'var(--ok)':pct>0.25?'var(--alert)':'var(--bad)';
+    $('timerNote').textContent=ai.state==='CHASE'?'▶ berjalan (CHASE)':'⏸ berhenti';
+    $('timerNote').style.color=ai.state==='CHASE'?'var(--bad)':'var(--muted)';
+    const sb=$('catState'); sb.textContent=ai.state+(ai.distracted?' · DECOY':''); sb.className='state-badge st-'+ai.state;
+    $('catReason').textContent=ai.reason;
+    $('catTarget').textContent=ai.knownTarget?P(ai.knownTarget)+(ai.state==='SEARCH'?' (terakhir)':''):'tidak ada';
+    $('catVision').textContent=`${g.cfg.vision} petak / ${g.cfg.fov}°`;
+    const pl=ai.lastPlan;
+    $('astarExp').textContent=pl?`${pl.expanded.length} (open ${pl.open.length})`:'—';
+    $('astarCost').textContent=pl?(pl.found?`${pl.cost} langkah → ${P(pl.goal)}`:'tidak ada jalur'):'—';
+    // inventory
+    let inv=''; for(const k of ITEM_ORDER){ const n=g.inventory[k]; inv+=`<button class="slot ${g.selected===k?'sel':''} ${n?'':'empty'}" data-item="${k}" title="${ITEM_INFO[k].desc}"><span class="ic">${ITEM_INFO[k].icon}</span><span class="ct">×${n}</span><span class="nm">${ITEM_INFO[k].name}</span></button>`; }
+    if(this._inv!==inv){ this._inv=inv; $('inv').innerHTML=inv; }
+    const eff=[];
+    if(g.effects.boost>0) eff.push(['⚡ Speed Boost',g.effects.boost/RULES.BOOST_TIME,'#6cc6ff']);
+    if(g.effects.freeze>0) eff.push(['❄️ Kucing melambat',g.effects.freeze/RULES.FREEZE_TIME,'#7ee0f5']);
+    if(g.decoy) eff.push(['🧀 Decoy aktif',g.decoy.t/RULES.DECOY_TIME,'#c08bff']);
+    if(g.mouse.hidden) eff.push(['📦 Bersembunyi',g.mouse.hideT/RULES.HIDE_MAX,'#5bd68a']);
+    $('effects').innerHTML=eff.map(([n,p,col])=>`<div class="eff">${n}<div class="bar"><i style="width:${p*100}%;background:${col}"></i></div></div>`).join('');
+    const S=g.stateSpace();
+    $('stateSpace').innerHTML=`<b>M</b> = ${P(S.M)}${S.M.hidden?' [hidden]':''}
+<b>C</b> = ${P(S.C)}
+<b>F</b> = ${S.F.collected} diambil, ${S.F.left} tersisa (dari ${S.F.total})
+<b>O</b> = ${S.O} petak rintangan
+<b>E</b> = ${P(S.E)} ${S.E.open?'terbuka':'terkunci'}
+<b>L</b> = ${S.L}   <b>T</b> = ${S.T.toFixed(1)} s
+<b>B</b> = ${S.B}`;
+  },
+  updateLog(){
+    if(!this.logOpen) return;
+    const g=this.game, list=this.$('logList'); const fresh=g.log.filter(e=>e.id>this.lastLogId); if(!fresh.length) return;
+    const atBottom=list.scrollTop+list.clientHeight>=list.scrollHeight-30;
+    const frag=document.createDocumentFragment();
+    for(const e of fresh){ const d=document.createElement('div'); d.className=`le ${e.src} k-${e.kind}`; d.innerHTML=`<span class="t">${e.t.toFixed(1)}s</span><span class="s">${e.src}</span><span class="m"></span>`; d.lastChild.textContent=e.msg; frag.appendChild(d); }
+    list.appendChild(frag); this.lastLogId=fresh[fresh.length-1].id;
+    while(list.childNodes.length>250) list.removeChild(list.firstChild);
+    if(atBottom) list.scrollTop=list.scrollHeight;
+  },
+  toast(msg){ const el=this.$('toast'); el.textContent=msg; el.style.opacity=1; clearTimeout(this._tt); this._tt=setTimeout(()=>el.style.opacity=0,1800); },
+  flash(){ const f=this.$('flash'); f.style.transition='none'; f.style.opacity=0.45; requestAnimationFrame(()=>{ f.style.transition='opacity .5s'; f.style.opacity=0; }); },
+
+  /* ---------- modal ---------- */
+  modal(html,buttons){
+    this.modalOpen=true; const box=this.$('modalBox'); box.innerHTML=html;
+    const act=document.createElement('div'); act.className='modal-actions';
+    (buttons||[{label:'Tutup',cls:'primary',fn:()=>this.closeModal()}]).forEach(b=>{ const el=document.createElement('button'); el.className='btn '+(b.cls||''); el.textContent=b.label; el.onclick=()=>{ Sound.init(); b.fn(); }; act.appendChild(el); });
+    box.appendChild(act); this.$('modal').classList.remove('hidden');
+  },
+  closeModal(){ this.modalOpen=false; this.$('modal').classList.add('hidden'); },
+  showInstructions(){
+    this.modal(`<h2>📖 INSTRUCTIONS</h2>
+      <p>Kamu adalah tikus kecil yang terjebak di gudang makanan. <b>Kumpulkan keju minimum</b> untuk membuka pintu keluar, lalu <b>capai pintu</b> tanpa kehabisan nyawa atau Chase Timer.</p>
+      <h3>KONTROL</h3>
+      <table class="tbl"><tr><td><b>W A S D</b> / panah</td><td>Bergerak</td></tr><tr><td><b>E</b></td><td>Masuk/keluar kardus (kotak bergaris hijau), maks. 8 detik</td></tr>
+      <tr><td><b>Space</b></td><td>Pakai item terpilih</td></tr><tr><td><b>Q</b> / <b>1-3</b></td><td>Ganti item</td></tr>
+      <tr><td><b>P</b> / Esc · <b>R</b></td><td>Pause · Restart</td></tr><tr><td><b>V</b> · <b>L</b></td><td>Tampilkan visualisasi A* · buka/tutup AI Decision Log</td></tr><tr><td><b>C</b></td><td>Ganti tampilan: 2D → 3D Atas → 3D Ikuti → 🐭 Mata Tikus. Di mode 3D Atas/Ikuti: seret mouse untuk memutar kamera, scroll untuk zoom.</td></tr></table><h3>MODE 🐭 MATA TIKUS</h3><p>Kamu melihat dari mata tikus. <b>W</b> maju, <b>S</b> mundur, <b>A</b>/<b>D</b> belok kiri/kanan 90°. Peta kecil di pojok kanan atas membantu menentukan arah.</p>
+      <h3>PERILAKU KUCING (FINITE STATE MACHINE)</h3>
+      <table class="tbl"><tr><th>State</th><th>Perilaku</th><th>Transisi</th></tr>
+      <tr><td><span class="pill st-PATROL">PATROL</span></td><td>Berkeliling rute waypoint (A* antar-waypoint). Belum tahu posisi tikus.</td><td>Tikus terlihat → ALERT</td></tr>
+      <tr><td><span class="pill st-ALERT">ALERT</span></td><td>Berhenti dan menoleh ke tikus, bersiap mengejar.</td><td>Masih terlihat → CHASE; hilang → SEARCH</td></tr>
+      <tr><td><span class="pill st-CHASE">CHASE</span></td><td>Mengejar dengan A*, menghitung ulang jalur setiap posisi tikus yang terlihat berubah. Chase Timer berjalan.</td><td>Tikus hilang dari pandangan → SEARCH</td></tr>
+      <tr><td><span class="pill st-SEARCH">SEARCH</span></td><td>Menuju posisi terakhir tikus terlihat, lalu memeriksa beberapa titik di sekitarnya.</td><td>Ketemu → CHASE; waktu habis → PATROL</td></tr></table>
+      <p>Kucing hanya melihat dalam <b>jangkauan</b>, <b>sudut pandang (FOV)</b>, dan <b>line-of-sight</b>. Dinding, rak, dan peti menghalangi pandangan. Area yang sedang dilihat kucing ditandai petak berwarna. Saat kamu di dalam kardus, kucing <b>tidak tahu</b> posisimu.</p>
+      <h3>CHASE TIMER</h3><p>90 detik kumulatif per level, hanya berkurang saat kucing dalam mode CHASE. Kalau habis, nyawa berkurang satu.</p>
+      <h3>ITEM (MULAI LEVEL 3)</h3><ul>
+      <li>⭐ <b>Golden Cheese</b> — +30 poin (keju biasa +10)</li>
+      ${ITEM_ORDER.map(k=>`<li>${ITEM_INFO[k].icon} <b>${ITEM_INFO[k].name}</b> — ${ITEM_INFO[k].desc}</li>`).join('')}</ul>
+      <h3>SKOR</h3><p>Skor akhir = poin keju + (sisa nyawa × 100) + (sisa Chase Timer × 2).</p>
+      <h3>AI DI BALIK LAYAR</h3><p><b>A*</b>: f(n) = g(n) + h(n), dengan h = jarak Manhattan |x1−x2| + |y1−y2| dan biaya 1 per petak. Tekan <b>V</b> untuk melihat node yang dieksplorasi, open set, jalur terpilih, dan nilai f tiap langkah. <b>AI Decision Log</b> mencatat setiap persepsi, transisi state, dan hasil A* yang benar-benar dihitung.</p>`);
+  },
+  runTests(){
+    this.modal(`<h2>🧪 RUNNING TESTS…</h2><p>Menjalankan simulasi headless untuk kelima level…</p>`,[]);
+    setTimeout(()=>{
+      const t0=performance.now(), res=TestSuite.run(), ms=(performance.now()-t0).toFixed(0), pass=res.filter(r=>r.pass).length;
+      this.modal(`<h2>🧪 TEST RESULTS</h2><p><b style="color:${pass===res.length?'var(--ok)':'var(--bad)'}">${pass}/${res.length} lulus</b> · ${ms} ms</p>
+        <ul class="tests">${res.map(r=>`<li><span class="${r.pass?'p':'f'}">${r.pass?'PASS':'FAIL'}</span> ${r.name}<small>${r.detail||''}</small></li>`).join('')}</ul>`,
+        [{label:'Tutup',cls:'primary',fn:()=>this.closeModal()}]);
+    },60);
+  },
+
+  /* ---------- input ---------- */
+  bindKeys(){
+    const map={ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right'};
+    window.addEventListener('keydown',e=>{
+      if(!this.game) return;
+      Sound.init();
+      const d=map[e.code];
+      if(d){ e.preventDefault(); if(!this.held.includes(d)) this.held.push(d); return; }
+      if(e.repeat) return;
+      const g=this.game;
+      switch(e.code){
+        case 'KeyE': if(!this.paused) g.toggleHide(); break;
+        case 'Space': e.preventDefault(); if(!this.paused) g.useItem(); break;
+        case 'KeyQ': case 'Tab': e.preventDefault(); g.cycleItem(); break;
+        case 'Digit1': g.selected='speed'; break; case 'Digit2': g.selected='decoy'; break; case 'Digit3': g.selected='freeze'; break;
+        case 'KeyP': case 'Escape': if(this.modalOpen&&!this.paused) break; this.togglePause(); break;
+        case 'KeyR': this.restart(); break;
+        case 'KeyV': this.toggleVis(); break;
+        case 'KeyL': this.toggleLog(); break;
+        case 'KeyC': this.cycleView(); break;
+      }
+    });
+    window.addEventListener('keyup',e=>{ const d=map[e.code]; if(d) this.held=this.held.filter(x=>x!==d); });
+    window.addEventListener('blur',()=>{ this.held=[]; });
+  },
+  bindTouch(){
+    document.querySelectorAll('.dpad button').forEach(b=>{
+      const d=b.dataset.dir;
+      b.addEventListener('pointerdown',e=>{ e.preventDefault(); Sound.init(); if(!this.held.includes(d)) this.held.push(d); });
+      const up=()=>{ this.held=this.held.filter(x=>x!==d); };
+      b.addEventListener('pointerup',up); b.addEventListener('pointerleave',up); b.addEventListener('pointercancel',up);
+    });
+    this.$('tHide').addEventListener('pointerdown',e=>{ e.preventDefault(); if(this.game&&!this.paused) this.game.toggleHide(); });
+    this.$('tItem').addEventListener('pointerdown',e=>{ e.preventDefault(); if(this.game&&!this.paused) this.game.useItem(); });
+  },
+  bindButtons(){
+    this.$('btnPlay').onclick=()=>{ Sound.init(); this.startLevel(Math.min(this.unlocked,LEVELS.length)-1); };
+    this.$('btnInstr').onclick=()=>this.showInstructions();
+    this.$('btnSound').onclick=()=>this.toggleSound();
+    this.$('btnSound2').onclick=()=>this.toggleSound();
+    this.$('btnTests').onclick=()=>this.runTests();
+    this.$('btnUnlockAll').onclick=()=>{ this.unlocked=LEVELS.length; Store.set('unlocked',this.unlocked); this.buildMenu(); };
+    this.$('btnPause').onclick=()=>this.togglePause();
+    this.$('btnRestart').onclick=()=>this.restart();
+    this.$('btnMenu').onclick=()=>this.toMenu();
+    this.$('btnVis').onclick=()=>this.toggleVis();
+    this.$('btnLog').onclick=()=>this.toggleLog();
+    this.$('btnClearLog').onclick=()=>{ this.$('logList').innerHTML=''; };
+    this.$('inv').addEventListener('click',e=>{ const b=e.target.closest('[data-item]'); if(b&&this.game) this.game.selected=b.dataset.item; });
+  },
+  /* Arah gerak. Mode Mata Tikus: W maju, S mundur, A/D belok 90° (relatif terhadap arah hadap). */
+  inputDir(){
+    const last=this.held.length?this.held[this.held.length-1]:null;
+    if(!(this.view==='pov'&&this.r3d)) return last;
+    const order=['up','right','down','left'];
+    for(const d of ['left','right']) if(this.held.includes(d)&&!this.prevHeld.includes(d)) this.povDir=(this.povDir+(d==='right'?1:3))%4;
+    this.prevHeld=[...this.held];
+    if(this.held.includes('up')) return order[this.povDir];
+    if(this.held.includes('down')) return order[(this.povDir+2)%4];
+    return null;
+  },
+  /* tampilan: 2D → 3D Atas → 3D Ikuti → Mata Tikus */
+  cycleView(){
+    if(!this.r3d){ this.toast('Mode 3D butuh internet (Three.js) & WebGL. Memakai tampilan 2D.'); return; }
+    const v=['2d','top','follow','pov']; this.setView(v[(v.indexOf(this.view)+1)%v.length]);
+  },
+  setView(v){
+    if(v!=='2d'&&!this.r3d) return;
+    if(v==='pov'&&this.view!=='pov'&&this.r3d&&this.game) this.povDir=this.r3d.headingIndex();
+    this.view=v; Store.set('view',v); this.held=[]; this.prevHeld=[]; this.applyView();
+  },
+  applyView(){
+    const v=this.view, is3d=v!=='2d'&&!!this.r3d;
+    if(is3d) this.r3d.setMode(v==='top'?'overview':v);
+    this.$('board3d').classList.toggle('hidden',!is3d);
+    this.$('board').classList.toggle('hidden',is3d&&v!=='pov');
+    this.$('boardWrap').classList.toggle('pov',is3d&&v==='pov');
+    this.$('povCompass').classList.toggle('hidden',!(is3d&&v==='pov'));
+    if(!(is3d&&v==='pov')) this.$('povHide').classList.add('hidden');
+    const hint={top:'🎥 Seret untuk memutar kamera · scroll untuk zoom · klik dua kali untuk reset · C ganti tampilan',
+      follow:'🎥 Kamera mengikuti tikus · seret untuk memutar · scroll untuk zoom · C ganti tampilan',
+      pov:'🐭 Mata Tikus: W maju · S mundur · A/D belok kiri/kanan · E sembunyi · peta kecil di kanan atas · C ganti tampilan'}[v];
+    this.$('camHint').textContent=hint||''; this.$('camHint').classList.toggle('hidden',!is3d);
+    document.querySelectorAll('.viewseg button').forEach(b=>b.classList.toggle('on',b.dataset.view===v));
+  },
+  toggleVis(){ this.vis=!this.vis; this.$('btnVis').classList.toggle('on',this.vis); this.$('visLegend').classList.toggle('hidden',!this.vis); },
+  toggleLog(){
+    this.logOpen=!this.logOpen; this.$('btnLog').classList.toggle('on',this.logOpen); this.$('logCard').classList.toggle('hidden',!this.logOpen);
+    if(this.logOpen&&this.game){ this.$('logList').innerHTML=''; this.lastLogId=Math.max(0,this.game.logSeq-60); this.updateLog(); }
+  },
+  toggleSound(){ Sound.on=!Sound.on; Store.set('sound',Sound.on); Sound.init(); this.refreshSoundButtons(); },
+  refreshSoundButtons(){ this.$('btnSound').textContent=Sound.on?'🔊 SOUND: ON':'🔇 SOUND: OFF'; this.$('btnSound2').textContent=Sound.on?'🔊':'🔇'; }
+};
+
+/* =========================== [6] TEST SUITE =========================== */
+const TestSuite={
+  run(){
+    const out=[]; const test=(name,fn)=>{ try{ const r=fn(); out.push({name,pass:r===true||(r&&r.pass),detail:r&&r.detail?r.detail:''}); }catch(e){ out.push({name,pass:false,detail:'Exception: '+e.message}); } };
+    const noAI=(g)=>{ g.ai.think=()=>{}; g.ai.path=[]; };
+    const parkCat=(g)=>{ Object.assign(g.cat,{x:-50,y:-50,px:-50,py:-50}); };
+    const step=(g,sec,dt=1/60)=>{ for(let t=0;t<sec;t+=dt) g.update(dt); };
+
+    // 1. Validitas data level
+    LEVELS.forEach((L,i)=>test(`Level ${i+1}: peta valid & dapat diselesaikan`,()=>{
+      const m=new GameMap(L.map), errs=[];
+      if(!L.map.every(r=>r.length===m.w)) errs.push('baris tidak sama panjang');
+      for(let x=0;x<m.w;x++) for(const y of [0,m.h-1]) if(!m.blocksSight(x,y)) errs.push(`border terbuka ${x},${y}`);
+      for(let y=0;y<m.h;y++) for(const x of [0,m.w-1]) if(!m.blocksSight(x,y)) errs.push(`border terbuka ${x},${y}`);
+      if(!m.mouseSpawn||!m.catSpawn||!m.exit) errs.push('spawn/exit hilang');
+      const dc=m.bfs(m.catSpawn,(x,y)=>m.catPassable(x,y));
+      m.waypoints.forEach((w,k)=>{ if(dc[w.y*m.w+w.x]<0) errs.push(`waypoint ${k+1} tak terjangkau`); });
+      if(dc[m.mouseSpawn.y*m.w+m.mouseSpawn.x]<0) errs.push('kucing tak bisa mencapai area tikus');
+      m.exitOpen=true; const dm=m.bfs(m.mouseSpawn,(x,y)=>m.mousePassable(x,y));
+      if(dm[m.exit.y*m.w+m.exit.x]<0) errs.push('pintu keluar tak terjangkau');
+      return {pass:!errs.length,detail:errs.length?errs.join('; '):`${m.w}×${m.h}, ${m.waypoints.length} waypoint, jarak spawn→pintu ${dm[m.exit.y*m.w+m.exit.x]} langkah`};
+    }));
+
+    // 2. Penempatan acak valid
+    test('Penempatan acak keju/item selalu valid (5 level × 40 seed)',()=>{
+      for(let i=0;i<LEVELS.length;i++) for(let s=1;s<=40;s++){
+        const g=new Game(i,{seed:s*7919}), m=g.map, seen=new Set();
+        const reach=m.bfs(m.mouseSpawn,(x,y)=>m.catPassable(x,y));
+        if(g.cheeses.length!==LEVELS[i].totalCheese||g.cheeses.length<=LEVELS[i].minCheese) return {pass:false,detail:`L${i+1} jumlah keju salah`};
+        for(const o of [...g.cheeses,...g.items]){
+          const k=o.x+','+o.y;
+          if(m.tile(o.x,o.y)!==T.FLOOR||reach[o.y*m.w+o.x]<0||seen.has(k)) return {pass:false,detail:`L${i+1} seed ${s}: objek tidak valid di ${k}`};
+          if((o.x===m.catSpawn.x&&o.y===m.catSpawn.y)||(o.x===m.mouseSpawn.x&&o.y===m.mouseSpawn.y)) return {pass:false,detail:'objek di spawn'};
+          seen.add(k);
+        }
+      }
+      return {pass:true,detail:'200 penempatan diperiksa: lantai, terjangkau, tidak tumpang tindih, jumlah > minimum'};
+    });
+
+    // 3. A* optimal
+    test('A* menghasilkan jalur valid & optimal (dibandingkan BFS)',()=>{
+      let n=0; const rng=mulberry32(42);
+      for(let i=0;i<LEVELS.length;i++){
+        const m=new GameMap(LEVELS[i].map), pass=(x,y)=>m.catPassable(x,y), cells=[];
+        for(let y=0;y<m.h;y++) for(let x=0;x<m.w;x++) if(pass(x,y)) cells.push({x,y});
+        for(let k=0;k<40;k++){
+          const a=cells[(rng()*cells.length)|0], b=cells[(rng()*cells.length)|0];
+          const r=AStar.search(m,a,b,pass), d=m.bfs(a,pass)[b.y*m.w+b.x];
+          if(!r.found) return {pass:false,detail:`L${i+1} tidak ketemu ${P(a)}→${P(b)}`};
+          if(r.cost!==d) return {pass:false,detail:`L${i+1} biaya ${r.cost} ≠ optimal ${d}`};
+          for(let j=0;j<r.path.length;j++){ const p=r.path[j]; if(!pass(p.x,p.y)) return {pass:false,detail:'jalur menembus rintangan'}; if(j&&manhattan(p,r.path[j-1])!==1) return {pass:false,detail:'langkah tidak bertetangga'}; }
+          n++;
+        }
+      }
+      return {pass:true,detail:`${n} pasangan acak: semua jalur menghindari rintangan dan biayanya = jarak terpendek BFS`};
+    });
+    test('A* mengembalikan "tidak ada jalur" untuk tujuan tertutup/rintangan',()=>{
+      const m=new GameMap(["#######","#..#..#","#..#..#","#######"]), pass=(x,y)=>m.catPassable(x,y);
+      const r1=AStar.search(m,{x:1,y:1},{x:5,y:1},pass), r2=AStar.search(m,{x:1,y:1},{x:3,y:1},pass);
+      return {pass:!r1.found&&!r2.found,detail:'ruang terpisah dinding & tujuan berupa dinding → tidak ditemukan'};
+    });
+
+    // 4. Pergerakan tikus
+    test('Pergerakan tikus: bergerak di lantai, tertahan dinding',()=>{
+      const g=new Game(0,{seed:1}); noAI(g); parkCat(g); const s={x:g.mouse.x,y:g.mouse.y};
+      g.input.dir='left'; step(g,0.3); const blocked=g.mouse.x===s.x&&g.mouse.y===s.y;
+      g.input.dir='right'; g.update(1/60); const moved=g.mouse.x===s.x+1;
+      return {pass:blocked&&moved,detail:`dinding kiri menahan: ${blocked}; ke kanan bergerak: ${moved}`};
+    });
+
+    // 5. Keju & pintu
+    test('Pengumpulan keju menambah skor dan membuka pintu pada jumlah minimum',()=>{
+      const g=new Game(0,{seed:1}); noAI(g); parkCat(g); const m=g.map;
+      const lockedBefore=!m.mousePassable(m.exit.x,m.exit.y);
+      g.collected=g.cfg.minCheese-1; const c=g.cheeses[0]; c.x=g.mouse.x+1; c.y=g.mouse.y; c.golden=false;
+      g.input.dir='right'; g.update(1/60);
+      const ok=g.collected===g.cfg.minCheese&&g.score===10&&m.exitOpen&&m.mousePassable(m.exit.x,m.exit.y);
+      return {pass:lockedBefore&&ok,detail:`terkunci awalnya: ${lockedBefore}; skor ${g.score}; pintu terbuka: ${m.exitOpen}`};
+    });
+
+    // 6. Line of sight & persepsi
+    test('Line-of-sight terhalang dinding/rak',()=>{
+      const m=new GameMap(["#######","#.....#","#..#..#","#..R..#","#######"]);
+      const a=Perception.lineOfSight(m,{x:1,y:1},{x:5,y:1}), b=Perception.lineOfSight(m,{x:1,y:2},{x:5,y:2}), c=Perception.lineOfSight(m,{x:1,y:3},{x:5,y:3});
+      return {pass:a&&!b&&!c,detail:`jalur terbuka: ${a}; terhalang dinding: ${!b}; terhalang rak: ${!c}`};
+    });
+    test('Deteksi kucing: jangkauan, FOV, dan tikus bersembunyi',()=>{
+      const m=new GameMap(["###########","#.........#","#.........#","###########"]), cfg={vision:5,fov:120};
+      const cat={x:2,y:1}, f={x:1,y:0};
+      const front=Perception.sense(m,cat,f,{x:5,y:1,hidden:false},cfg).mouseVisible;
+      const far=Perception.sense(m,cat,f,{x:8,y:1,hidden:false},cfg).mouseVisible;
+      const behind=Perception.sense(m,{x:6,y:1},f,{x:3,y:1,hidden:false},cfg).mouseVisible;
+      const hidden=Perception.sense(m,cat,f,{x:3,y:1,hidden:true},cfg).mouseVisible;
+      return {pass:front&&!far&&!behind&&!hidden,detail:`depan: ${front}; terlalu jauh: ${!far}; di belakang: ${!behind}; bersembunyi (bersebelahan): ${!hidden}`};
+    });
+
+    // 7. FSM
+    test('FSM: PATROL → ALERT → CHASE → SEARCH → PATROL',()=>{
+      const m=new GameMap(["###########","#1.......2#","#.........#","#....K....#","###########"]);
+      const cfg={vision:5,fov:120,alertTime:0.5,patrolPause:0.5,searchTime:3,searchSpots:3};
+      const ai=new CatAI(m,cfg,mulberry32(3)); let pos={x:5,y:3}; ai.facing={x:1,y:0};
+      const vis=(x,y)=>({mouseVisible:true,mousePos:{x,y},why:'test'}), inv={mouseVisible:false,why:'test'};
+      const seq=[ai.state];
+      ai.think(0.016,pos,vis(8,3)); seq.push(ai.state);
+      ai.think(0.6,pos,vis(8,3)); seq.push(ai.state);
+      const firstStep=ai.path[0], chaseOk=ai.path.length===3&&firstStep.x===6&&firstStep.y===3;
+      ai.think(0.016,pos,inv); seq.push(ai.state);
+      const lk=ai.lastKnown&&ai.lastKnown.x===8;
+      let t=0; while(ai.state==='SEARCH'&&t<10){ ai.think(0.05,pos,inv); if(ai.path.length){ const n=ai.path.shift(); ai.onMoved(n.x-pos.x,n.y-pos.y); pos=n; } t+=0.05; }
+      seq.push(ai.state);
+      const ok=seq.join('>')==='PATROL>ALERT>CHASE>SEARCH>PATROL'&&chaseOk&&lk;
+      return {pass:ok,detail:`${seq.join(' → ')}; langkah A* pertama ${P(firstStep)}; search selesai dalam ${t.toFixed(1)} s`};
+    });
+    test('FSM: SEARCH → CHASE saat tikus terlihat kembali',()=>{
+      const m=new GameMap(["###########","#1.......2#","#.........#","#....K....#","###########"]);
+      const ai=new CatAI(m,{vision:5,fov:120,alertTime:0.2,patrolPause:0.5,searchTime:5}); const pos={x:5,y:3}; ai.facing={x:1,y:0};
+      ai.think(0.016,pos,{mouseVisible:true,mousePos:{x:8,y:3}}); ai.think(0.3,pos,{mouseVisible:true,mousePos:{x:8,y:3}}); ai.think(0.016,pos,{mouseVisible:false});
+      const s1=ai.state; ai.think(0.016,pos,{mouseVisible:true,mousePos:{x:7,y:2}});
+      return {pass:s1==='SEARCH'&&ai.state==='CHASE'&&ai.goal.x===7&&ai.goal.y===2,detail:`${s1} → ${ai.state}, target baru ${P(ai.goal)}`};
+    });
+
+    // 8. AI tidak tahu posisi tikus saat bersembunyi
+    test('Kucing tidak mendeteksi tikus yang bersembunyi (walau bersebelahan)',()=>{
+      const g=new Game(0,{seed:5}), m=g.map; let h=null;
+      for(let y=0;y<m.h&&!h;y++) for(let x=0;x<m.w&&!h;x++) if(m.tile(x,y)===T.HIDE&&m.catPassable(x+1,y)) h={x,y};
+      Object.assign(g.mouse,{x:h.x,y:h.y,px:h.x,py:h.y}); g.toggleHide();
+      Object.assign(g.cat,{x:h.x+1,y:h.y,px:h.x+1,py:h.y}); g.ai.reset({x:h.x+1,y:h.y}); g.ai.facing={x:-1,y:0};
+      let leaked=false; for(let i=0;i<120;i++){ g.update(1/60); if(g.percept.mouseVisible||(g.ai.knownTarget&&g.ai.knownTarget.x===h.x&&g.ai.knownTarget.y===h.y)) leaked=true; }
+      return {pass:!leaked&&g.ai.state==='PATROL'&&g.lives===3,detail:`2 detik bersebelahan: terdeteksi=${leaked}, state=${g.ai.state}, nyawa=${g.lives}`};
+    });
+    test('Persembunyian maksimal 8 detik',()=>{
+      const g=new Game(0,{seed:5}); noAI(g); parkCat(g); const m=g.map; let h=null;
+      for(let y=0;y<m.h&&!h;y++) for(let x=0;x<m.w&&!h;x++) if(m.tile(x,y)===T.HIDE) h={x,y};
+      Object.assign(g.mouse,{x:h.x,y:h.y}); const ok1=g.toggleHide();
+      step(g,7.9); const still=g.mouse.hidden; step(g,0.3);
+      return {pass:ok1&&still&&!g.mouse.hidden,detail:`masuk: ${ok1}; 7.9 s masih sembunyi: ${still}; 8.2 s keluar otomatis: ${!g.mouse.hidden}`};
+    });
+
+    // 9. Chase timer
+    test('Chase Timer hanya berkurang saat CHASE',()=>{
+      const g=new Game(0,{seed:2}); noAI(g); parkCat(g);
+      g.ai.state='PATROL'; step(g,1); const a=g.chaseTimer;
+      g.ai.state='SEARCH'; step(g,1); const b=g.chaseTimer;
+      g.ai.state='ALERT'; step(g,1); const c=g.chaseTimer;
+      g.ai.state='CHASE'; step(g,1); const d=g.chaseTimer;
+      return {pass:a===90&&b===90&&c===90&&Math.abs(d-89)<0.05,detail:`PATROL ${a} · SEARCH ${b} · ALERT ${c} · CHASE ${d.toFixed(2)}`};
+    });
+    test('Chase Timer habis → nyawa berkurang & timer di-reset',()=>{
+      const g=new Game(0,{seed:2}); noAI(g); parkCat(g); g.ai.state='CHASE'; g.chaseTimer=0.05; step(g,0.1);
+      return {pass:g.lives===2&&g.chaseTimer===90,detail:`nyawa ${g.lives}, timer ${g.chaseTimer}`};
+    });
+
+    // 10. Nyawa
+    test('Tertangkap: nyawa −1, keju tetap, respawn; 3× → Game Over',()=>{
+      const g=new Game(0,{seed:3}); noAI(g); g.collected=2; g.score=20; g.cheeses[0].taken=true; g.cheeses[1].taken=true;
+      Object.assign(g.mouse,{x:5,y:3,px:5,py:3});
+      Object.assign(g.cat,{x:5,y:3}); g.update(1/60);
+      const ok=g.lives===2&&g.collected===2&&g.mouse.x===g.map.mouseSpawn.x&&g.mouse.y===g.map.mouseSpawn.y&&g.cheeses[0].taken;
+      for(let k=0;k<2;k++){ g.mouse.invuln=0; Object.assign(g.cat,{x:g.mouse.x,y:g.mouse.y}); g.update(1/60); }
+      return {pass:ok&&g.status==='over',detail:`setelah 1×: nyawa ${ok?2:'?'}, keju tetap ${g.collected}; setelah 3×: ${g.status}`};
+    });
+
+    // 11. Penyelesaian 5 level (simulasi headless)
+    LEVELS.forEach((L,i)=>test(`Level ${i+1} dapat diselesaikan (simulasi bot, 3 seed)`,()=>{
+      const steps=[];
+      for(const seed of [11,22,33]){
+        const g=new Game(i,{seed}); noAI(g); parkCat(g); const m=g.map; let guard=0;
+        while(g.status==='playing'&&guard++<60*400){
+          if(g.mouse.cool<=1/60+1e-9){
+            let target;
+            if(g.collected<g.cfg.minCheese){
+              const d=m.bfs(g.mouse,(x,y)=>m.mousePassable(x,y)); let best=null;
+              for(const c of g.cheeses) if(!c.taken){ const v=d[c.y*m.w+c.x]; if(v>=0&&(!best||v<best.v)) best={c,v}; }
+              target=best.c;
+            } else target=m.exit;
+            const r=AStar.search(m,g.mouse,target,(x,y)=>m.mousePassable(x,y));
+            const n=r.path[1]; g.input.dir=n.x>g.mouse.x?'right':n.x<g.mouse.x?'left':n.y>g.mouse.y?'down':'up';
+          }
+          g.update(1/60);
+        }
+        if(g.status!=='won') return {pass:false,detail:`seed ${seed}: status ${g.status}`};
+        steps.push(g.time.toFixed(0)+' s');
+      }
+      return {pass:true,detail:`menang di semua seed (waktu simulasi: ${steps.join(', ')})`};
+    }));
+
+    // 12. Simulasi stres dengan kucing AI aktif
+    test('Simulasi 60 s/level dengan AI aktif: tidak ada yang menembus dinding, kebocoran posisi, atau langkah ilegal',()=>{
+      const tot={moves:0,chases:0,hides:0};
+      for(let i=0;i<LEVELS.length;i++){
+        const g=new Game(i,{seed:100+i}), m=g.map, rng=mulberry32(i+9); const dirs=['up','down','left','right']; let tc=0;
+        for(let f=0;f<60*60&&g.status==='playing';f++){
+          if(f%18===0) g.input.dir=dirs[(rng()*4)|0];
+          if(f%120===0&&m.tile(g.mouse.x,g.mouse.y)===T.HIDE){ g.toggleHide(); tot.hides++; }
+          g.update(1/60);
+          if(!m.catPassable(g.cat.x,g.cat.y)) return {pass:false,detail:`L${i+1}: kucing di petak ilegal ${P(g.cat)}`};
+          if(!m.mousePassable(g.mouse.x,g.mouse.y)&&m.tile(g.mouse.x,g.mouse.y)!==T.EXIT) return {pass:false,detail:`L${i+1}: tikus menembus rintangan`};
+          if(g.mouse.hidden&&g.percept.mouseVisible) return {pass:false,detail:`L${i+1}: AI melihat tikus yang bersembunyi`};
+          if(g.ai.state==='CHASE') tc++;
+        }
+        if(g.violations.length) return {pass:false,detail:g.violations[0]};
+        tot.chases+=g.ai.transitions.filter(s=>s.endsWith('>CHASE')).length;
+      }
+      return {pass:true,detail:`5 level × 3600 frame; ${tot.chases} kali kucing masuk CHASE, ${tot.hides} kali bersembunyi; 0 pelanggaran`};
+    });
+    return out;
+  }
+};
+
+if(typeof window!=='undefined' && typeof document!=='undefined'){
+  window.addEventListener('DOMContentLoaded',()=>UI.boot());
+}
+</script>
+</body>
+</html>
